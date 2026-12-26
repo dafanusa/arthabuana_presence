@@ -107,6 +107,9 @@ class AttendanceService
                     'check_in_distance_m' => $distance,
                     'is_late' => $lateMinutes > 0,
                     'late_minutes' => min($lateMinutes, 65535),
+                    'employee_name_snapshot' => $employee->user?->name ?: 'Karyawan sudah dihapus',
+                    'employee_code_snapshot' => $employee->employee_code ?: '-',
+                    'department_snapshot' => $employee->department?->name ?: 'Data tidak tersedia',
                 ]);
 
                 $this->audit($employee, 'attendance.check_in', $record);

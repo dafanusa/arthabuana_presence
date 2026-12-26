@@ -19,7 +19,7 @@ class EmployeeRegistrationRequest extends Model
         return ['hired_on' => 'date', 'reviewed_at' => 'datetime'];
     }
 
-    public function reviewer(): BelongsTo { return $this->belongsTo(User::class, 'reviewed_by'); }
+    public function reviewer(): BelongsTo { return $this->belongsTo(User::class, 'reviewed_by')->withTrashed(); }
     public function department(): BelongsTo { return $this->belongsTo(Department::class); }
     public function position(): BelongsTo { return $this->belongsTo(Position::class); }
 }

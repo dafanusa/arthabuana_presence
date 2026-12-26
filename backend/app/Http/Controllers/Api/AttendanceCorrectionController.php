@@ -51,6 +51,9 @@ class AttendanceCorrectionController extends Controller
             'requested_check_in_at' => $this->dateTime($data['work_date'], $data['check_in'] ?? null),
             'requested_check_out_at' => $this->dateTime($data['work_date'], $data['check_out'] ?? null),
             'reason' => $data['reason'], 'status' => 'pending',
+            'employee_name_snapshot' => $employee->user?->name ?: 'Karyawan sudah dihapus',
+            'employee_code_snapshot' => $employee->employee_code ?: '-',
+            'department_snapshot' => $employee->department?->name ?: 'Data tidak tersedia',
         ]);
 
         return response()->json(['message' => 'Koreksi absensi berhasil dikirim ke admin.', 'correction' => $this->format($requestItem)], 201);

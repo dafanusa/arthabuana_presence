@@ -30,7 +30,7 @@ class ReportController extends Controller
 
         return view('reports.index', ['rows' => $pagination, 'start' => $start, 'end' => $end,
             'departments' => Department::orderBy('name')->get(),
-            'employees' => Employee::with('user')->orderBy('employee_code')->get(),
+            'employees' => Employee::withTrashed()->with('user')->orderBy('employee_code')->get(),
             'totals' => $rows->countBy('status')]);
     }
 

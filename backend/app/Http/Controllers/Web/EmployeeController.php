@@ -75,6 +75,8 @@ class EmployeeController extends Controller
             EmployeeSchedule::create([
                 'employee_id' => $employee->id, 'work_schedule_id' => $data['work_schedule_id'],
                 'office_location_id' => $data['office_location_id'], 'effective_from' => $data['effective_from'],
+                'employee_name_snapshot' => $user->name, 'employee_code_snapshot' => $employee->employee_code,
+                'department_snapshot' => $employee->department?->name ?: 'Data tidak tersedia',
             ]);
             AuditService::record('employee.create', $employee);
             return $employee;
@@ -157,7 +159,12 @@ class EmployeeController extends Controller
             if ($current && ($current->effective_until === null || $current->effective_until->toDateString() >= $data['effective_from'])) {
                 $current->update(['effective_until' => \Carbon\CarbonImmutable::parse($data['effective_from'])->subDay()->toDateString()]);
             }
-            $assignment = EmployeeSchedule::create(['employee_id' => $employee->id] + $data);
+            $assignment = EmployeeSchedule::create([
+                'employee_id' => $employee->id,
+                'employee_name_snapshot' => $employee->user?->name ?: 'Karyawan sudah dihapus',
+                'employee_code_snapshot' => $employee->employee_code,
+                'department_snapshot' => $employee->department?->name ?: 'Data tidak tersedia',
+            ] + $data);
             AuditService::record('employee.schedule.assign', $assignment);
         });
         return back()->with('success', 'Penugasan jadwal berhasil disimpan.');

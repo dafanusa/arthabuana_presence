@@ -11,5 +11,5 @@ class AuditLog extends Model
 
     protected function casts(): array { return ['before_data' => 'array', 'after_data' => 'array']; }
 
-    public function actor(): BelongsTo { return $this->belongsTo(User::class, 'actor_user_id'); }
+    public function actor(): BelongsTo { return $this->belongsTo(User::class, 'actor_user_id')->withTrashed(); }
 }

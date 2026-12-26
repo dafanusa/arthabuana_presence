@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AttendanceRecord;
 use App\Models\Employee;
 use App\Models\Holiday;
 use Carbon\CarbonImmutable;
@@ -11,12 +12,18 @@ class AttendanceReportService
 {
     public function rows(CarbonImmutable $start, CarbonImmutable $end, ?int $employeeId = null, ?int $departmentId = null, bool $includeInactive = false): Collection
     {
-        $employees = Employee::with([
+        $employeeQuery = Employee::with([
             'user', 'department', 'schedules.workSchedule.officeLocations', 'schedules.officeLocation',
             'attendanceRecords' => fn ($query) => $query->whereBetween('work_date', [$start->toDateString(), $end->toDateString()]),
             'leaveRequests' => fn ($query) => $query->with('leaveType')->where('status', 'approved')
                 ->whereDate('starts_on', '<=', $end->toDateString())->whereDate('ends_on', '>=', $start->toDateString()),
-        ])->when(! $includeInactive, fn ($query) => $query->where('is_active', true))
+        ]);
+        if ($includeInactive) {
+            $employeeQuery->withTrashed();
+        } else {
+            $employeeQuery->where('is_active', true);
+        }
+        $employees = $employeeQuery
             ->when($employeeId, fn ($query) => $query->whereKey($employeeId))
             ->when($departmentId, fn ($query) => $query->where('department_id', $departmentId))
             ->orderBy('employee_code')->get();
@@ -41,7 +48,8 @@ class AttendanceReportService
                     && ! $holidays->contains(fn ($holiday) => $holiday->holiday_date->toDateString() === $date
                         && $holiday->office_location_id === $office->id))->pluck('id');
 
-                if (! $assignment || ! in_array($day->isoWeekday(), $assignment->workSchedule->work_days ?? [], true)
+                if (! $assignment || ! $assignment->workSchedule
+                    || ! in_array($day->isoWeekday(), $assignment->workSchedule->work_days ?? [], true)
                     || $holidays->contains(fn ($holiday) => $holiday->holiday_date->toDateString() === $date
                         && $holiday->office_location_id === null)
                     || $availableOfficeIds->isEmpty()) {
@@ -62,8 +70,9 @@ class AttendanceReportService
 
                 $rows->push([
                     'date' => $date, 'employee_id' => $employee->id,
-                    'employee_code' => $employee->employee_code, 'name' => $employee->user->name,
-                    'department' => $employee->department->name, 'department_id' => $employee->department_id,
+                    'employee_code' => $employee->employee_code ?: '-',
+                    'name' => $employee->user?->name ?: 'Karyawan sudah dihapus',
+                    'department' => $employee->department?->name ?: 'Data tidak tersedia', 'department_id' => $employee->department_id,
                     'schedule' => $assignment->workSchedule->name, 'status' => $status,
                     'check_in_at' => $attendance?->check_in_at?->format('H:i'),
                     'check_out_at' => $attendance?->check_out_at?->format('H:i'),
@@ -71,6 +80,26 @@ class AttendanceReportService
                     'leave_type' => $leave?->leaveType?->name,
                 ]);
             }
+        }
+
+        if ($includeInactive && ! $employeeId) {
+            AttendanceRecord::with(['workSchedule', 'officeLocation'])
+                ->whereNull('employee_id')
+                ->whereBetween('work_date', [$start->toDateString(), $end->toDateString()])
+                ->orderBy('work_date')->get()
+                ->each(function (AttendanceRecord $attendance) use ($rows): void {
+                    $rows->push([
+                        'date' => $attendance->work_date->toDateString(), 'employee_id' => null,
+                        'employee_code' => $attendance->employee_code_snapshot ?: '-',
+                        'name' => $attendance->employee_name_snapshot ?: 'Karyawan sudah dihapus',
+                        'department' => $attendance->department_snapshot ?: 'Data tidak tersedia', 'department_id' => null,
+                        'schedule' => $attendance->workSchedule?->name ?: 'Jadwal tidak tersedia',
+                        'status' => $attendance->is_late ? 'late' : 'present',
+                        'check_in_at' => $attendance->check_in_at?->format('H:i'),
+                        'check_out_at' => $attendance->check_out_at?->format('H:i'),
+                        'late_minutes' => $attendance->late_minutes ?? 0, 'leave_type' => null,
+                    ]);
+                });
         }
 
         return $rows;

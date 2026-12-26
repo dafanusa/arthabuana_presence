@@ -168,6 +168,8 @@ class EmployeeRegistrationController extends Controller
             EmployeeSchedule::create([
                 'employee_id' => $employee->id, 'work_schedule_id' => $data['work_schedule_id'],
                 'office_location_id' => $data['office_location_id'], 'effective_from' => $data['effective_from'],
+                'employee_name_snapshot' => $user->name, 'employee_code_snapshot' => $employee->employee_code,
+                'department_snapshot' => $employee->department?->name ?: 'Data tidak tersedia',
             ]);
 
             $registration->update([

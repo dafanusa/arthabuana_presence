@@ -38,13 +38,15 @@ class LeaveReviewController extends Controller
                 'status' => $data['decision'], 'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now(), 'rejection_reason' => $data['decision'] === 'rejected' ? $data['rejection_reason'] : null,
             ]);
-            Notification::create([
-                'user_id' => $leave->employee->user_id, 'type' => 'leave_review',
-                'title' => $data['decision'] === 'approved' ? 'Izin disetujui' : 'Izin ditolak',
-                'body' => $data['decision'] === 'approved' ? 'Pengajuan izin Anda telah disetujui.'
-                    : 'Pengajuan izin Anda ditolak: '.$data['rejection_reason'],
-                'data' => ['leave_request_id' => $leave->id],
-            ]);
+            if ($leave->employee?->user_id) {
+                Notification::create([
+                    'user_id' => $leave->employee->user_id, 'type' => 'leave_review',
+                    'title' => $data['decision'] === 'approved' ? 'Izin disetujui' : 'Izin ditolak',
+                    'body' => $data['decision'] === 'approved' ? 'Pengajuan izin Anda telah disetujui.'
+                        : 'Pengajuan izin Anda ditolak: '.$data['rejection_reason'],
+                    'data' => ['leave_request_id' => $leave->id],
+                ]);
+            }
             AuditService::record('leave.'.$data['decision'], $leave, $before);
         });
 

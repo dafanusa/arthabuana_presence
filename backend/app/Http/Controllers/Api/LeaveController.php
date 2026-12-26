@@ -54,6 +54,9 @@ class LeaveController extends Controller
                 'starts_on' => $data['starts_on'], 'ends_on' => $data['ends_on'],
                 'reason' => $data['reason'], 'status' => 'pending',
                 'attachment_path' => $request->file('attachment')?->store('leave-attachments'),
+                'employee_name_snapshot' => $employee->user?->name ?: 'Karyawan sudah dihapus',
+                'employee_code_snapshot' => $employee->employee_code ?: '-',
+                'department_snapshot' => $employee->department?->name ?: 'Data tidak tersedia',
             ]);
             AuditService::record('leave.request', $leave);
             return $leave;

@@ -48,14 +48,16 @@ class AttendanceCorrectionController extends Controller
                 'status' => $data['decision'], 'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now(), 'rejection_reason' => $data['decision'] === 'rejected' ? $data['rejection_reason'] : null,
             ]);
-            Notification::create([
-                'user_id' => $item->employee->user_id, 'type' => 'attendance_correction',
-                'title' => $data['decision'] === 'approved' ? 'Koreksi absensi disetujui' : 'Koreksi absensi ditolak',
-                'body' => $data['decision'] === 'approved'
-                    ? 'Koreksi absensi tanggal '.$item->work_date->format('d/m/Y').' telah disetujui.'
-                    : 'Koreksi absensi tanggal '.$item->work_date->format('d/m/Y').' ditolak: '.$data['rejection_reason'],
-                'data' => ['attendance_correction_id' => $item->id],
-            ]);
+            if ($item->employee?->user_id) {
+                Notification::create([
+                    'user_id' => $item->employee->user_id, 'type' => 'attendance_correction',
+                    'title' => $data['decision'] === 'approved' ? 'Koreksi absensi disetujui' : 'Koreksi absensi ditolak',
+                    'body' => $data['decision'] === 'approved'
+                        ? 'Koreksi absensi tanggal '.$item->work_date->format('d/m/Y').' telah disetujui.'
+                        : 'Koreksi absensi tanggal '.$item->work_date->format('d/m/Y').' ditolak: '.$data['rejection_reason'],
+                    'data' => ['attendance_correction_id' => $item->id],
+                ]);
+            }
             AuditService::record('attendance.correction.'.$data['decision'], $item);
         });
 
@@ -68,12 +70,15 @@ class AttendanceCorrectionController extends Controller
             ->where('employee_id', $item->employee_id)->whereDate('effective_from', '<=', $item->work_date)
             ->where(fn ($query) => $query->whereNull('effective_until')->orWhereDate('effective_until', '>=', $item->work_date))
             ->latest('effective_from')->first();
-        if (! $schedule) {
+        $record = $item->attendanceRecord;
+        if (! $schedule && ! $record?->workSchedule) {
             throw ValidationException::withMessages(['decision' => 'Jadwal kerja karyawan tidak ditemukan pada tanggal tersebut.']);
         }
-
-        $record = $item->attendanceRecord;
-        $office = $record?->officeLocation ?: $schedule->officeLocation ?: $schedule->workSchedule->officeLocations()->first();
+        $workSchedule = $schedule?->workSchedule ?: $record->workSchedule;
+        $office = $record?->officeLocation ?: $schedule?->officeLocation ?: $workSchedule->officeLocations()->first();
+        if (! $office && $workSchedule) {
+            $office = $workSchedule->officeLocations()->first();
+        }
         if (! $office) {
             throw ValidationException::withMessages(['decision' => 'Lokasi kantor karyawan belum tersedia.']);
         }
@@ -83,16 +88,19 @@ class AttendanceCorrectionController extends Controller
             throw ValidationException::withMessages(['decision' => 'Waktu masuk koreksi belum diisi.']);
         }
 
-        $lateStart = CarbonImmutable::parse($item->work_date->toDateString().' '.$schedule->workSchedule->starts_at, 'Asia/Jayapura')
-            ->addMinutes($schedule->workSchedule->late_tolerance_minutes);
+        $lateStart = CarbonImmutable::parse($item->work_date->toDateString().' '.$workSchedule->starts_at, 'Asia/Jayapura')
+            ->addMinutes($workSchedule->late_tolerance_minutes);
         $lateMinutes = $checkIn->greaterThan($lateStart) ? (int) ceil($lateStart->diffInSeconds($checkIn) / 60) : 0;
         $values = [
-            'employee_id' => $item->employee_id, 'employee_schedule_id' => $schedule->id,
-            'work_schedule_id' => $schedule->work_schedule_id, 'office_location_id' => $office->id,
+            'employee_id' => $item->employee_id, 'employee_schedule_id' => $schedule?->id,
+            'work_schedule_id' => $schedule?->work_schedule_id ?: $record?->work_schedule_id, 'office_location_id' => $office->id,
             'work_date' => $item->work_date, 'check_in_at' => $checkIn,
             'check_in_latitude' => $office->latitude, 'check_in_longitude' => $office->longitude,
             'check_in_accuracy_m' => 0, 'check_in_distance_m' => 0,
             'check_out_at' => $checkOut, 'is_late' => $lateMinutes > 0, 'late_minutes' => min($lateMinutes, 65535),
+            'employee_name_snapshot' => $item->employee_name_snapshot,
+            'employee_code_snapshot' => $item->employee_code_snapshot,
+            'department_snapshot' => $item->department_snapshot,
         ];
         if ($record) {
             $record->update($values);

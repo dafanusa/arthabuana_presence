@@ -10,7 +10,7 @@ class AttendanceCorrectionRequest extends Model
     protected $fillable = [
         'employee_id', 'attendance_record_id', 'work_date', 'requested_check_in_at',
         'requested_check_out_at', 'reason', 'status', 'reviewed_by', 'reviewed_at',
-        'rejection_reason',
+        'rejection_reason', 'employee_name_snapshot', 'employee_code_snapshot', 'department_snapshot',
     ];
 
     protected function casts(): array
@@ -21,7 +21,7 @@ class AttendanceCorrectionRequest extends Model
         ];
     }
 
-    public function employee(): BelongsTo { return $this->belongsTo(Employee::class); }
+    public function employee(): BelongsTo { return $this->belongsTo(Employee::class)->withTrashed(); }
     public function attendanceRecord(): BelongsTo { return $this->belongsTo(AttendanceRecord::class); }
-    public function reviewer(): BelongsTo { return $this->belongsTo(User::class, 'reviewed_by'); }
+    public function reviewer(): BelongsTo { return $this->belongsTo(User::class, 'reviewed_by')->withTrashed(); }
 }

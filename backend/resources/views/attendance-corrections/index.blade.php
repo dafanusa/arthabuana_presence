@@ -7,7 +7,7 @@
     <form method="get" class="row g-2 mb-4 align-items-end"><div class="col-md-3"><label class="form-label">Status</label><select class="form-select" name="status"><option value="">Semua status</option>@foreach(['pending'=>'Menunggu','approved'=>'Disetujui','rejected'=>'Ditolak'] as $value => $label)<option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>@endforeach</select></div><div class="col-auto"><button class="btn btn-outline-primary">Filter</button></div></form>
     <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Karyawan</th><th>Tanggal</th><th>Waktu yang diminta</th><th>Alasan</th><th>Status</th><th class="text-end">Tindakan</th></tr></thead>
         <tbody>@forelse($requests as $item)<tr>
-            <td><strong>{{ $item->employee?->user?->name ?: '—' }}</strong><small class="d-block text-secondary">{{ $item->employee?->employee_code }}</small></td>
+            <td><strong>{{ $item->employee?->user?->name ?: ($item->employee_name_snapshot ?: 'Karyawan sudah dihapus') }}</strong><small class="d-block text-secondary">{{ $item->employee?->employee_code ?: ($item->employee_code_snapshot ?: '-') }}</small></td>
             <td>{{ $item->work_date->format('d/m/Y') }}</td>
             <td>Masuk {{ $item->requested_check_in_at?->format('H:i') ?: '—' }}<small class="d-block text-secondary">Pulang {{ $item->requested_check_out_at?->format('H:i') ?: '—' }}</small></td>
             <td style="max-width:260px">{{ $item->reason }}</td>
