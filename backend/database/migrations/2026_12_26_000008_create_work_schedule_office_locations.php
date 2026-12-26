@@ -9,13 +9,15 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('work_schedule_office_locations', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('work_schedule_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('office_location_id')->constrained()->cascadeOnDelete();
-            $table->timestamps();
-            $table->unique(['work_schedule_id', 'office_location_id'], 'wsol_schedule_office_unique');
-        });
+        if (! Schema::hasTable('work_schedule_office_locations')) {
+            Schema::create('work_schedule_office_locations', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('work_schedule_id')->constrained()->cascadeOnDelete();
+                $table->foreignId('office_location_id')->constrained()->cascadeOnDelete();
+                $table->timestamps();
+                $table->unique(['work_schedule_id', 'office_location_id'], 'wsol_schedule_office_unique');
+            });
+        }
 
         DB::table('employee_schedules')->select('work_schedule_id', 'office_location_id')->distinct()->get()
             ->each(function ($assignment): void {
