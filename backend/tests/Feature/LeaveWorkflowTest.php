@@ -31,7 +31,7 @@ class LeaveWorkflowTest extends TestCase
     public function test_approved_leave_changes_history_and_month_summary(): void
     {
         [$employee, $admin, $type] = $this->prepareData();
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 10:00:00', 'Asia/Jakarta'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 10:00:00', 'Asia/Jayapura'));
         $token = $employee->user->createToken('Test Android', ['employee'])->plainTextToken;
 
         $this->withToken($token)->getJson('/api/dashboard')->assertOk()
@@ -64,7 +64,7 @@ class LeaveWorkflowTest extends TestCase
     public function test_holidays_are_not_counted_as_absence(): void
     {
         [$employee] = $this->prepareData();
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 10:00:00', 'Asia/Jakarta'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 10:00:00', 'Asia/Jayapura'));
         $this->withToken($employee->user->createToken('Test Android')->plainTextToken)
             ->getJson('/api/dashboard')->assertJsonPath('month.absent', 1);
 

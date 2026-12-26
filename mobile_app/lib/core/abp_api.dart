@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'push_notification_service.dart';
 
 class AbpApi {
   AbpApi({Dio? client, FlutterSecureStorage? storage})
@@ -54,6 +55,9 @@ class AbpApi {
     if (_token == null) return false;
     try {
       await get('/me');
+      // Re-register on every app start so existing sessions also receive push
+      // notifications after Firebase is configured or a token is refreshed.
+      await registerDeviceToken();
       return true;
     } catch (_) {
       await clearLocalToken();
@@ -65,10 +69,21 @@ class AbpApi {
     final data = await post('/login', {
       'username': username.trim(),
       'password': password,
-      'device_name': 'ABP Android',
+      'device_name': 'MyABP Android',
     });
     _token = data['token'] as String;
     await _storage.write(key: 'abp_token', value: _token);
+    await registerDeviceToken();
+  }
+
+  Future<String?> pushToken() => PushNotificationService.token();
+
+  Future<void> registerDeviceToken() async {
+    final token = await pushToken();
+    if (token == null || token.isEmpty) return;
+    try {
+      await post('/device-tokens', {'token': token, 'platform': 'android'});
+    } catch (_) {}
   }
 
   Future<void> logout() async {
@@ -122,6 +137,39 @@ class AbpApi {
       );
     }
     final response = await _dio.post<dynamic>('/leaves', data: form);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> updateProfile({
+    required String name,
+    required String email,
+    required String phone,
+    PlatformFile? photo,
+  }) async {
+    final form = FormData.fromMap({
+      'name': name.trim(),
+      'email': email.trim(),
+      'phone': phone.trim(),
+    });
+
+    if (photo != null) {
+      final length = await photo.length();
+      if (length == null || length > 2 * 1024 * 1024) {
+        throw Exception('Foto profil harus berukuran maksimal 2 MB.');
+      }
+      form.files.add(
+        MapEntry(
+          'photo',
+          MultipartFile.fromStream(
+            () => photo.readAsByteStream(),
+            length,
+            filename: photo.name,
+          ),
+        ),
+      );
+    }
+
+    final response = await _dio.post<dynamic>('/profile', data: form);
     return Map<String, dynamic>.from(response.data as Map);
   }
 

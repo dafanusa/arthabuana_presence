@@ -9,6 +9,8 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -74,6 +76,37 @@ class AuthenticationTest extends TestCase
             'password' => 'valid-password-123',
             'device_name' => 'Test Android',
         ])->assertUnauthorized();
+    }
+
+    public function test_employee_can_update_personal_profile_and_photo(): void
+    {
+        $employee = $this->createEmployee();
+        Storage::fake('public');
+        $token = $employee->user->createToken('Test Android', ['employee'])->plainTextToken;
+
+        $this->withToken($token)->post('/api/profile', [
+            'name' => 'Employee Updated',
+            'email' => 'employee.updated@example.com',
+            'phone' => '081234567890',
+            'photo' => UploadedFile::fake()->image('profile.jpg'),
+        ])->assertOk()
+            ->assertJsonPath('name', 'Employee Updated')
+            ->assertJsonPath('email', 'employee.updated@example.com')
+            ->assertJsonPath('phone', '081234567890');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $employee->user_id,
+            'name' => 'Employee Updated',
+            'email' => 'employee.updated@example.com',
+        ]);
+        $this->assertDatabaseHas('employees', [
+            'id' => $employee->id,
+            'phone' => '081234567890',
+        ]);
+
+        $employee->refresh();
+        $this->assertNotNull($employee->photo_path);
+        Storage::disk('public')->assertExists($employee->photo_path);
     }
 
     private function createEmployee(): Employee

@@ -19,8 +19,8 @@ class AttendanceWebController extends Controller
     public function dashboard(Request $request, AttendanceReportService $reports): View
     {
         $data = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
-        $date = isset($data['date']) ? CarbonImmutable::parse($data['date'], 'Asia/Jakarta')
-            : CarbonImmutable::now('Asia/Jakarta');
+        $date = isset($data['date']) ? CarbonImmutable::parse($data['date'], 'Asia/Jayapura')
+            : CarbonImmutable::now('Asia/Jayapura');
         $rows = $reports->rows($date, $date);
         $trendRows = $reports->rows($date->subDays(6), $date);
         $trend = collect(range(6, 0))->map(function ($offset) use ($date, $trendRows) {
@@ -52,8 +52,8 @@ class AttendanceWebController extends Controller
             'status' => ['nullable', 'in:present,late,leave,absent,not_arrived'],
             'q' => ['nullable', 'string', 'max:100'],
         ]);
-        $date = isset($data['date']) ? CarbonImmutable::parse($data['date'], 'Asia/Jakarta')
-            : CarbonImmutable::now('Asia/Jakarta');
+        $date = isset($data['date']) ? CarbonImmutable::parse($data['date'], 'Asia/Jayapura')
+            : CarbonImmutable::now('Asia/Jayapura');
         $rows = $reports->rows($date, $date, null, $data['department_id'] ?? null);
         if (! empty($data['status'])) { $rows = $rows->where('status', $data['status']); }
         if (! empty($data['q'])) {

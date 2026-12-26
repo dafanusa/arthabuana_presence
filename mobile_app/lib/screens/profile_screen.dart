@@ -1,5 +1,7 @@
 import '../core/material_compat.dart';
 
+import 'package:file_picker/file_picker.dart';
+
 import '../core/abp_api.dart';
 import '../core/abp_theme.dart';
 import '../widgets/abp_page_header.dart';
@@ -50,6 +52,197 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     } finally {
       if (mounted) widget.onLogout();
+    }
+  }
+
+  Future<void> editProfile() async {
+    final name = TextEditingController(text: profile?['name']?.toString() ?? '');
+    final email = TextEditingController(text: profile?['email']?.toString() ?? '');
+    final phone = TextEditingController(text: profile?['phone']?.toString() ?? '');
+    PlatformFile? photo;
+    String? dialogError;
+    bool dialogBusy = false;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Edit profil'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: name,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Nama lengkap'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: email,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(labelText: 'Email'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Nomor telepon'),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Icon(Icons.image_outlined, color: AbpTheme.secondary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        photo?.name ?? 'Foto profil belum dipilih',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: AbpTheme.secondary),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: dialogBusy
+                          ? null
+                          : () async {
+                              final result = await FilePicker.pickFiles(
+                                type: FileType.image,
+                              );
+                              if (result.isNotEmpty) {
+                                setDialogState(() => photo = result.first);
+                              }
+                            },
+                      icon: const Icon(Icons.upload_outlined),
+                      label: const Text('Pilih'),
+                    ),
+                  ],
+                ),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'JPG, PNG, atau WEBP maksimal 2 MB.',
+                    style: TextStyle(fontSize: 11, color: AbpTheme.secondary),
+                  ),
+                ),
+                if (dialogError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      dialogError!,
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: dialogBusy ? null : () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: dialogBusy
+                  ? null
+                  : () async {
+                      if (name.text.trim().isEmpty || email.text.trim().isEmpty) {
+                        setDialogState(() => dialogError = 'Nama dan email wajib diisi.');
+                        return;
+                      }
+                      setDialogState(() {
+                        dialogBusy = true;
+                        dialogError = null;
+                      });
+                      try {
+                        await widget.api.updateProfile(
+                          name: name.text,
+                          email: email.text,
+                          phone: phone.text,
+                          photo: photo,
+                        );
+                        if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                      } catch (e) {
+                        if (dialogContext.mounted) {
+                          setDialogState(() {
+                            dialogBusy = false;
+                            dialogError = AbpApi.errorMessage(e);
+                          });
+                        }
+                      }
+                    },
+              child: Text(dialogBusy ? 'Menyimpan...' : 'Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    name.dispose();
+    email.dispose();
+    phone.dispose();
+
+    if (saved == true && mounted) {
+      await load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profil berhasil diperbarui.')),
+        );
+      }
+    }
+  }
+
+  Future<void> changePassword() async {
+    final current = TextEditingController();
+    final next = TextEditingController();
+    final confirmation = TextEditingController();
+    String? error;
+    bool dialogBusy = false;
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Ubah password'),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Password lama tidak dapat dilihat kembali. Buat password baru jika lupa, gunakan menu Lupa password di halaman login.'),
+            const SizedBox(height: 14),
+            TextField(controller: current, obscureText: true, decoration: const InputDecoration(labelText: 'Password saat ini')),
+            const SizedBox(height: 10),
+            TextField(controller: next, obscureText: true, decoration: const InputDecoration(labelText: 'Password baru')),
+            const SizedBox(height: 10),
+            TextField(controller: confirmation, obscureText: true, decoration: const InputDecoration(labelText: 'Konfirmasi password baru')),
+            if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(error!, style: const TextStyle(color: Colors.red))),
+          ])),
+          actions: [
+            TextButton(onPressed: dialogBusy ? null : () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
+            FilledButton(onPressed: dialogBusy ? null : () async {
+              if (current.text.isEmpty || next.text.length < 12 || next.text != confirmation.text) {
+                setDialogState(() => error = 'Pastikan password lengkap, minimal 12 karakter, dan konfirmasi sama.');
+                return;
+              }
+              setDialogState(() => dialogBusy = true);
+              try {
+                await widget.api.post('/profile/password', {
+                  'current_password': current.text,
+                  'password': next.text,
+                  'password_confirmation': confirmation.text,
+                });
+                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+              } catch (e) {
+                if (dialogContext.mounted) setDialogState(() { dialogBusy = false; error = AbpApi.errorMessage(e); });
+              }
+            }, child: Text(dialogBusy ? 'Menyimpan...' : 'Simpan')),
+          ],
+        ),
+      ),
+    );
+    current.dispose();
+    next.dispose();
+    confirmation.dispose();
+    if (changed == true && mounted) {
+      await widget.api.clearLocalToken();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password berhasil diubah. Silakan login kembali.')));
+        widget.onLogout();
+      }
     }
   }
 
@@ -145,6 +338,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           const SizedBox(height: 24),
+          OutlinedButton.icon(
+            onPressed: busy ? null : editProfile,
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Edit profil & foto'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: busy ? null : changePassword,
+            icon: const Icon(Icons.lock_reset_outlined),
+            label: const Text('Ubah password'),
+          ),
+          const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: busy ? null : logout,
             icon: const Icon(Icons.logout),

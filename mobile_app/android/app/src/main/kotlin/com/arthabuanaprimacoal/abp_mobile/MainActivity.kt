@@ -1,4 +1,4 @@
-package com.arthabuanaprimagoal.abp_mobile
+package com.arthabuanaprimacoal.abp_mobile
 
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine

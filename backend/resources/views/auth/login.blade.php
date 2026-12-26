@@ -35,9 +35,9 @@
     </style>
 </head>
 <body>
-<section class="welcome"><div class="login-brand"><img src="{{ asset('images/logo-mark-artha-2026.png') }}" alt="Logo Artha Buana"><strong>Artha Buana Presence</strong></div><div><h2>Kehadiran tim, dalam satu ruang kerja.</h2><p>Pantau aktivitas, kelola pengajuan, dan lihat laporan dengan lebih mudah setiap hari.</p></div><small>PT Artha Buana Primagoal</small></section>
+<section class="welcome"><div class="login-brand"><img src="{{ asset('images/logo-mark-artha-2026.png') }}" alt="Logo Artha Buana"><strong>Artha Buana Presence</strong></div><div><h2>Kehadiran tim, dalam satu ruang kerja.</h2><p>Pantau aktivitas, kelola pengajuan, dan lihat laporan dengan lebih mudah setiap hari.</p></div><small>PT Artha Buana Primacoal</small></section>
 <div class="form-side"><main>
-    <img src="{{ asset('images/logo-artha-2026.png') }}" alt="Logo PT Artha Buana Primagoal">
+    <img src="{{ asset('images/logo-artha-2026.png') }}" alt="Logo PT Artha Buana Primacoal">
     <span class="eyebrow">ADMIN WORKSPACE</span>
     <h1>Selamat datang kembali</h1>
     <p>Masuk untuk melanjutkan pengelolaan kehadiran.</p>
@@ -50,6 +50,8 @@
         <input id="password" name="password" type="password" autocomplete="current-password" required>
         <button type="submit">Masuk</button>
     </form>
+    @if (session('status')) <p style="margin-top:18px;color:#087f6b">{{ session('status') }}</p> @endif
+    <a href="{{ route('password.request') }}" style="display:block;margin-top:18px;text-align:center;color:#087f6b;font-size:13px">Lupa password?</a>
 </main></div>
 </body>
 </html>

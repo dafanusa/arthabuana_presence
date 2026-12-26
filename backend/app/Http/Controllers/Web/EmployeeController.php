@@ -9,6 +9,7 @@ use App\Models\EmployeeSchedule;
 use App\Models\OfficeLocation;
 use App\Models\Position;
 use App\Models\Role;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\WorkSchedule;
 use App\Services\AuditService;
@@ -16,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
@@ -45,7 +47,7 @@ class EmployeeController extends Controller
     public function show(Employee $employee): View
     {
         return view('employees.show', ['employee' => $employee->load([
-            'user', 'department', 'position', 'schedules.workSchedule', 'schedules.officeLocation',
+            'user', 'department', 'position', 'schedules.workSchedule.officeLocations', 'schedules.officeLocation',
         ]), 'schedules' => WorkSchedule::where('is_active', true)->orderBy('name')->get(),
             'offices' => OfficeLocation::where('is_active', true)->orderBy('name')->get()]);
     }
@@ -53,6 +55,7 @@ class EmployeeController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validated($request);
+        $data = $this->withDefaultAssignments($data);
         $this->checkPosition($data);
 
         $employee = DB::transaction(function () use ($data, $request) {
@@ -121,6 +124,19 @@ class EmployeeController extends Controller
         return back()->with('success', 'Status karyawan diperbarui.');
     }
 
+    public function destroy(Employee $employee): RedirectResponse
+    {
+        DB::transaction(function () use ($employee) {
+            $before = $employee->getAttributes();
+            $employee->user?->tokens()->delete();
+            AuditService::record('employee.delete', $employee, $before);
+            $employee->delete();
+            $employee->user?->delete();
+        });
+
+        return redirect()->route('employees.index')->with('success', 'Data karyawan dihapus.');
+    }
+
     public function assign(Request $request, Employee $employee): RedirectResponse
     {
         $data = $request->validate([
@@ -153,7 +169,9 @@ class EmployeeController extends Controller
             'departments' => Department::where('is_active', true)->orderBy('name')->get(),
             'positions' => Position::where('is_active', true)->orderBy('name')->get(),
             'offices' => OfficeLocation::where('is_active', true)->orderBy('name')->get(),
-            'schedules' => WorkSchedule::where('is_active', true)->orderBy('name')->get()]);
+            'schedules' => WorkSchedule::where('is_active', true)->orderBy('name')->get(),
+            'defaultScheduleId' => SystemSetting::defaultWorkScheduleId(),
+            'defaultOfficeLocationId' => SystemSetting::defaultOfficeLocationId()]);
     }
 
     private function validated(Request $request, ?Employee $employee = null): array
@@ -168,10 +186,26 @@ class EmployeeController extends Controller
             'position_id' => ['required', Rule::exists('positions', 'id')->where('is_active', true)],
             'phone' => ['nullable', 'string', 'max:32'], 'hired_on' => ['nullable', 'date'],
             'photo' => ['nullable', 'image', 'mimes:jpeg,png,webp', 'max:2048'],
-            'work_schedule_id' => [$employee ? 'nullable' : 'required', Rule::exists('work_schedules', 'id')->where('is_active', true)],
-            'office_location_id' => [$employee ? 'nullable' : 'required', Rule::exists('office_locations', 'id')->where('is_active', true)],
-            'effective_from' => [$employee ? 'nullable' : 'required', 'date'],
+            'work_schedule_id' => ['nullable', Rule::exists('work_schedules', 'id')->where('is_active', true)],
+            'office_location_id' => ['nullable', Rule::exists('office_locations', 'id')->where('is_active', true)],
+            'effective_from' => ['nullable', 'date'],
         ]);
+    }
+
+    private function withDefaultAssignments(array $data): array
+    {
+        $data['work_schedule_id'] = $data['work_schedule_id'] ?? SystemSetting::defaultWorkScheduleId();
+        $data['office_location_id'] = $data['office_location_id'] ?? SystemSetting::defaultOfficeLocationId();
+        $data['effective_from'] = $data['effective_from'] ?? now('Asia/Jayapura')->toDateString();
+
+        if (! $data['work_schedule_id'] || ! WorkSchedule::whereKey($data['work_schedule_id'])->where('is_active', true)->exists()) {
+            throw ValidationException::withMessages(['work_schedule_id' => 'Atur jadwal kerja default terlebih dahulu.']);
+        }
+        if (! $data['office_location_id'] || ! OfficeLocation::whereKey($data['office_location_id'])->where('is_active', true)->exists()) {
+            throw ValidationException::withMessages(['office_location_id' => 'Atur lokasi kantor default terlebih dahulu.']);
+        }
+
+        return $data;
     }
 
     private function checkPosition(array $data): void

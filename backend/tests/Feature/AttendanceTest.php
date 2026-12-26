@@ -27,7 +27,7 @@ class AttendanceTest extends TestCase
     public function test_gps_radius_and_one_check_in_per_shift(): void
     {
         $this->prepareShift(false);
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 08:05:00', 'Asia/Jakarta'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 08:05:00', 'Asia/Jayapura'));
 
         $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('today.can_check_in', true)
             ->assertJsonPath('office_location.name', 'Head Office');
@@ -38,7 +38,7 @@ class AttendanceTest extends TestCase
         $this->postJson('/api/attendance/check-in', $this->position(0, 0))->assertUnprocessable();
         $this->assertDatabaseCount('attendance_records', 1);
 
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 17:00:00', 'Asia/Jakarta'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 17:00:00', 'Asia/Jayapura'));
         $this->postJson('/api/attendance/check-out', $this->position(0, 0))->assertOk();
         $this->postJson('/api/attendance/check-out', $this->position(0, 0))->assertUnprocessable();
     }
@@ -46,11 +46,11 @@ class AttendanceTest extends TestCase
     public function test_night_shift_checkout_uses_previous_work_date(): void
     {
         $this->prepareShift(true);
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 22:00:00', 'Asia/Jakarta'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 22:00:00', 'Asia/Jayapura'));
         $this->postJson('/api/attendance/check-in', $this->position(0, 0))->assertCreated()
             ->assertJsonPath('attendance.work_date', '2026-12-24');
 
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-25 06:00:00', 'Asia/Jakarta'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-25 06:00:00', 'Asia/Jayapura'));
         $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('today.can_check_out', true);
         $this->postJson('/api/attendance/check-out', $this->position(0, 0))->assertOk()
             ->assertJsonPath('attendance.work_date', '2026-12-24');
@@ -65,7 +65,7 @@ class AttendanceTest extends TestCase
             'max_accuracy_m' => 50, 'is_active' => true,
         ]);
         EmployeeSchedule::query()->update(['office_location_id' => $branch->id]);
-        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-25 12:00:00', 'Asia/Jakarta'));
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-25 12:00:00', 'Asia/Jayapura'));
 
         $this->getJson('/api/dashboard')->assertOk()
             ->assertJsonPath('today.office', null)
@@ -74,7 +74,27 @@ class AttendanceTest extends TestCase
             ->assertJsonPath('office_location.longitude', 112.621234);
     }
 
-    private function prepareShift(bool $night): void
+    public function test_one_schedule_accepts_check_in_and_check_out_from_multiple_offices(): void
+    {
+        $assignment = $this->prepareShift(false);
+        $secondOffice = OfficeLocation::create([
+            'code' => 'BRANCH-2', 'name' => 'Branch Two', 'latitude' => 0.01,
+            'longitude' => 0.01, 'radius_m' => 100, 'max_accuracy_m' => 50, 'is_active' => true,
+        ]);
+        $assignment->workSchedule->officeLocations()->attach([
+            $assignment->office_location_id,
+            $secondOffice->id,
+        ]);
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 08:05:00', 'Asia/Jayapura'));
+
+        $this->postJson('/api/attendance/check-in', $this->position(0.01, 0.01))->assertCreated();
+        $this->assertDatabaseHas('attendance_records', ['office_location_id' => $secondOffice->id]);
+
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 17:00:00', 'Asia/Jayapura'));
+        $this->postJson('/api/attendance/check-out', $this->position(0, 0))->assertOk();
+    }
+
+    private function prepareShift(bool $night): EmployeeSchedule
     {
         $this->seed(RoleSeeder::class);
         $user = User::create([
@@ -108,12 +128,13 @@ class AttendanceTest extends TestCase
             'check_out_closes_at' => $night ? '07:00' : '18:00', 'check_out_close_day_offset' => $night ? 1 : 0,
             'late_tolerance_minutes' => 0, 'work_days' => [4], 'is_active' => true,
         ]);
-        EmployeeSchedule::create([
+        $assignment = EmployeeSchedule::create([
             'employee_id' => $employee->id, 'work_schedule_id' => $schedule->id,
             'office_location_id' => $office->id, 'effective_from' => '2026-12-24',
         ]);
 
         $this->withToken($user->createToken('Test Android', ['employee'])->plainTextToken);
+        return $assignment->load('workSchedule');
     }
 
     private function position(float $lat, float $lon, bool $mocked = false): array

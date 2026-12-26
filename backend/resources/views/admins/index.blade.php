@@ -17,9 +17,13 @@
                 <td><span class="status {{ $admin->is_active ? 'status-present' : 'status-scheduled' }}">{{ $admin->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                 <td class="text-end">
                     <a class="btn btn-sm btn-outline-secondary" href="{{ route('admins.edit', $admin) }}">Edit</a>
-                    <form class="d-inline" method="post" action="{{ route('admins.toggle', $admin) }}" onsubmit="return confirm('Ubah status Admin ini?')">
+                    <form class="d-inline" method="post" action="{{ route('admins.toggle', $admin) }}" data-confirm="Ubah status Admin ini?" data-confirm-title="Ubah status admin" data-confirm-submit="Ya, ubah status">
                         @csrf
                         <button class="btn btn-sm btn-outline-secondary">{{ $admin->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                    </form>
+                    <form class="d-inline" method="post" action="{{ route('admins.destroy', $admin) }}" data-confirm="Akun admin ini akan dihapus dan tidak dapat digunakan lagi." data-confirm-title="Hapus akun admin" data-confirm-submit="Ya, hapus" data-confirm-danger="true">
+                        @csrf @method('DELETE')
+                        <button class="btn btn-sm btn-outline-danger">Hapus</button>
                     </form>
                 </td>
             </tr>

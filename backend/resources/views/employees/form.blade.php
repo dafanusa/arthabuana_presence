@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', $employee ? 'Edit Karyawan' : 'Tambah Karyawan')
 @section('content')
-<div class="page-heading"><div><h1>{{ $employee ? 'Edit' : 'Tambah' }} Karyawan</h1><p>Akun dibuat oleh Super Admin; tidak ada registrasi mandiri.</p></div><a href="{{ route('employees.index') }}">Kembali</a></div>
+<div class="page-heading"><div><h1>{{ $employee ? 'Edit' : 'Tambah' }} Karyawan</h1><p>{{ $employee ? 'Perbarui data akun dan penempatan karyawan.' : 'Buat akun karyawan secara langsung dari panel admin.' }}</p></div><a href="{{ route('employees.index') }}">Kembali</a></div>
 <section class="content-section" style="max-width:940px"><form method="post" enctype="multipart/form-data" action="{{ $employee ? route('employees.update', $employee) : route('employees.store') }}">
     @csrf @if ($employee) @method('PUT') @endif
     <h2 class="h6 mb-3">Identitas dan akun</h2><div class="row g-3">
@@ -19,9 +19,9 @@
     </div>
     @if (! $employee)
         <hr class="my-4"><h2 class="h6 mb-3">Penugasan awal</h2><div class="row g-3">
-            <div class="col-md-4"><label class="form-label">Jadwal kerja</label><select class="form-select" name="work_schedule_id" required><option value="">Pilih</option>@foreach ($schedules as $item)<option value="{{ $item->id }}" @selected(old('work_schedule_id') == $item->id)>{{ $item->name }}</option>@endforeach</select></div>
-            <div class="col-md-4"><label class="form-label">Lokasi kantor</label><select class="form-select" name="office_location_id" required><option value="">Pilih</option>@foreach ($offices as $item)<option value="{{ $item->id }}" @selected(old('office_location_id') == $item->id)>{{ $item->name }}</option>@endforeach</select></div>
-            <div class="col-md-4"><label class="form-label">Berlaku sejak</label><input class="form-control" type="date" name="effective_from" value="{{ old('effective_from', now('Asia/Jakarta')->toDateString()) }}" required></div>
+            <div class="col-md-4"><label class="form-label">Jadwal kerja</label><select class="form-select" name="work_schedule_id" required><option value="">Pilih</option>@foreach ($schedules as $item)<option value="{{ $item->id }}" @selected(old('work_schedule_id', $defaultScheduleId) == $item->id)>{{ $item->name }}</option>@endforeach</select><div class="form-text">Otomatis terpilih dari default sistem.</div></div>
+            <div class="col-md-4"><label class="form-label">Lokasi kantor</label><select class="form-select" name="office_location_id" required><option value="">Pilih</option>@foreach ($offices as $item)<option value="{{ $item->id }}" @selected(old('office_location_id', $defaultOfficeLocationId) == $item->id)>{{ $item->name }}</option>@endforeach</select><div class="form-text">Otomatis terpilih dari default sistem.</div></div>
+            <div class="col-md-4"><label class="form-label">Berlaku sejak (WIT)</label><input class="form-control" type="date" name="effective_from" value="{{ old('effective_from', now('Asia/Jayapura')->toDateString()) }}" required></div>
         </div>
     @endif
     <div class="mt-4"><button class="btn btn-primary">Simpan</button></div>

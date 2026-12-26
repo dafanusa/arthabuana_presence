@@ -17,6 +17,11 @@ return [
     'postmark' => [
         'token' => env('POSTMARK_TOKEN'),
     ],
+    'fcm' => [
+        'project_id' => env('FCM_PROJECT_ID'),
+        'client_email' => env('FCM_CLIENT_EMAIL'),
+        'private_key' => str_replace('\\n', "\n", (string) env('FCM_PRIVATE_KEY')),
+    ],
 
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),

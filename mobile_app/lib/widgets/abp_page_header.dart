@@ -51,7 +51,7 @@ class AbpPageHeader extends StatelessWidget implements PreferredSizeWidget {
             borderRadius: BorderRadius.circular(12),
           ),
           child: Image.asset(
-            'assets/branding/logo-mark-artha-2026.png',
+            'assets/branding/logo-myabp.png',
             fit: BoxFit.contain,
           ),
         ),

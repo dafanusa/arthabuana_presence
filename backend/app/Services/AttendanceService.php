@@ -8,18 +8,22 @@ use App\Models\Employee;
 use App\Models\EmployeeSchedule;
 use App\Models\Holiday;
 use App\Models\LeaveRequest;
+use App\Models\Notification;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class AttendanceService
 {
-    private const TIMEZONE = 'Asia/Jakarta';
+    private const TIMEZONE = 'Asia/Jayapura';
 
     public function preview(Employee $employee): array
     {
         $now = CarbonImmutable::now(self::TIMEZONE);
-        $open = AttendanceRecord::with(['workSchedule', 'officeLocation'])
+        $open = AttendanceRecord::with([
+            'workSchedule', 'officeLocation',
+            'employeeSchedule.workSchedule.officeLocations', 'employeeSchedule.officeLocation',
+        ])
             ->where('employee_id', $employee->id)
             ->whereNull('check_out_at')
             ->whereBetween('work_date', [$now->subDay()->toDateString(), $now->toDateString()])
@@ -28,8 +32,12 @@ class AttendanceService
         if ($open) {
             $office = $open->officeLocation;
             $schedule = $open->workSchedule;
-            $canOut = $this->inWindow($now, $open->work_date->toDateString(), $schedule, 'check_out');
-            return $this->formatPreview($now, $open->work_date->toDateString(), $schedule, $office, $open, false, $canOut);
+            $offices = $open->employeeSchedule
+                ? $this->officesFor($open->employeeSchedule, $open->work_date->toDateString())
+                : ($office ? collect([$office]) : collect());
+            $canOut = $offices->isNotEmpty()
+                && $this->inWindow($now, $open->work_date->toDateString(), $schedule, 'check_out');
+            return $this->formatPreview($now, $open->work_date->toDateString(), $schedule, $offices, $open, false, $canOut);
         }
 
         $fallback = null;
@@ -42,12 +50,13 @@ class AttendanceService
             $schedule = $assignment->workSchedule;
             $record = AttendanceRecord::where('employee_id', $employee->id)
                 ->where('work_date', $workDate)->where('work_schedule_id', $schedule->id)->first();
-            $canIn = ! $record && $this->inWindow($now, $workDate, $schedule, 'check_in');
+            $offices = $this->officesFor($assignment, $workDate);
+            $canIn = ! $record && $offices->isNotEmpty() && $this->inWindow($now, $workDate, $schedule, 'check_in');
             if ($canIn || ($record && $workDate === $now->toDateString())) {
-                return $this->formatPreview($now, $workDate, $schedule, $assignment->officeLocation, $record, $canIn, false);
+                return $this->formatPreview($now, $workDate, $schedule, $offices, $record, $canIn, false);
             }
             if ($workDate === $now->toDateString()) {
-                $fallback = $this->formatPreview($now, $workDate, $schedule, $assignment->officeLocation, null, false, false);
+                $fallback = $this->formatPreview($now, $workDate, $schedule, $offices, null, false, false);
             }
         }
 
@@ -77,7 +86,9 @@ class AttendanceService
                     $this->reject('Absensi masuk untuk jadwal ini sudah tercatat.');
                 }
 
-                $distance = $this->validatePosition($assignment->officeLocation, $position);
+                $match = $this->matchingOffice($assignment, $position, $workDate);
+                $office = $match['office'];
+                $distance = $match['distance'];
                 $start = $this->at($workDate, $assignment->workSchedule->starts_at, 0)
                     ->addMinutes($assignment->workSchedule->late_tolerance_minutes);
                 $lateMinutes = $now->greaterThan($start)
@@ -87,7 +98,7 @@ class AttendanceService
                     'employee_id' => $employee->id,
                     'employee_schedule_id' => $assignment->id,
                     'work_schedule_id' => $assignment->work_schedule_id,
-                    'office_location_id' => $assignment->office_location_id,
+                    'office_location_id' => $office->id,
                     'work_date' => $workDate,
                     'check_in_at' => $now,
                     'check_in_latitude' => $position['latitude'],
@@ -99,6 +110,12 @@ class AttendanceService
                 ]);
 
                 $this->audit($employee, 'attendance.check_in', $record);
+                Notification::create([
+                    'user_id' => $employee->user_id, 'type' => 'attendance',
+                    'title' => 'Absensi masuk berhasil',
+                    'body' => 'Absensi masuk Anda tercatat pukul '.$now->format('H:i').' WIT.',
+                    'data' => ['attendance_record_id' => $record->id],
+                ]);
                 return $record;
             }
 
@@ -111,7 +128,10 @@ class AttendanceService
         return DB::transaction(function () use ($employee, $position) {
             Employee::whereKey($employee->id)->lockForUpdate()->firstOrFail();
             $now = CarbonImmutable::now(self::TIMEZONE);
-            $record = AttendanceRecord::with(['workSchedule', 'officeLocation'])
+            $record = AttendanceRecord::with([
+                'workSchedule', 'officeLocation',
+                'employeeSchedule.workSchedule.officeLocations', 'employeeSchedule.officeLocation',
+            ])
                 ->where('employee_id', $employee->id)->whereNull('check_out_at')
                 ->whereBetween('work_date', [$now->subDay()->toDateString(), $now->toDateString()])
                 ->latest('work_date')->lockForUpdate()->first();
@@ -123,7 +143,10 @@ class AttendanceService
                 $this->reject('Jadwal absensi pulang sedang tidak terbuka.');
             }
 
-            $distance = $this->validatePosition($record->officeLocation, $position);
+            $assignment = $record->employeeSchedule;
+            $distance = $assignment
+                ? $this->matchingOffice($assignment, $position, $record->work_date->toDateString())['distance']
+                : $this->validatePosition($record->officeLocation, $position);
             $record->update([
                 'check_out_at' => $now,
                 'check_out_latitude' => $position['latitude'],
@@ -133,6 +156,12 @@ class AttendanceService
             ]);
 
             $this->audit($employee, 'attendance.check_out', $record);
+            Notification::create([
+                'user_id' => $employee->user_id, 'type' => 'attendance',
+                'title' => 'Absensi pulang berhasil',
+                'body' => 'Absensi pulang Anda tercatat pukul '.$now->format('H:i').' WIT.',
+                'data' => ['attendance_record_id' => $record->id],
+            ]);
             return $record->refresh();
         });
     }
@@ -147,13 +176,13 @@ class AttendanceService
 
     private function assignmentFor(Employee $employee, string $workDate): ?EmployeeSchedule
     {
-        $assignment = EmployeeSchedule::with(['workSchedule', 'officeLocation'])
+        $assignment = EmployeeSchedule::with(['workSchedule.officeLocations', 'officeLocation'])
             ->where('employee_id', $employee->id)
             ->whereDate('effective_from', '<=', $workDate)
             ->where(fn ($query) => $query->whereNull('effective_until')->orWhereDate('effective_until', '>=', $workDate))
             ->latest('effective_from')->first();
 
-        if (! $assignment || ! $assignment->workSchedule?->is_active || ! $assignment->officeLocation?->is_active) {
+        if (! $assignment || ! $assignment->workSchedule?->is_active) {
             return null;
         }
 
@@ -162,9 +191,7 @@ class AttendanceService
             return null;
         }
 
-        if (Holiday::whereDate('holiday_date', $workDate)
-            ->where(fn ($query) => $query->whereNull('office_location_id')
-                ->orWhere('office_location_id', $assignment->office_location_id))->exists()) {
+        if (Holiday::whereDate('holiday_date', $workDate)->whereNull('office_location_id')->exists()) {
             return null;
         }
 
@@ -176,10 +203,52 @@ class AttendanceService
         return $assignment;
     }
 
+    private function officesFor(EmployeeSchedule $assignment, string $workDate)
+    {
+        $offices = $assignment->workSchedule?->officeLocations;
+        if (! $offices || $offices->isEmpty()) {
+            $offices = $assignment->officeLocation ? collect([$assignment->officeLocation]) : collect();
+        }
+
+        $holidayOfficeIds = Holiday::whereDate('holiday_date', $workDate)
+            ->whereNotNull('office_location_id')->pluck('office_location_id');
+
+        return $offices->filter(fn ($office) => $office->is_active && ! $holidayOfficeIds->contains($office->id))->values();
+    }
+
+    private function matchingOffice(EmployeeSchedule $assignment, array $position, string $workDate): array
+    {
+        if ($position['is_mocked']) {
+            $this->reject('Lokasi simulasi terdeteksi. Gunakan GPS perangkat yang sebenarnya.');
+        }
+
+        $hasAccurateOffice = false;
+        foreach ($this->officesFor($assignment, $workDate) as $office) {
+            if ($position['accuracy_m'] > $office->max_accuracy_m) {
+                continue;
+            }
+            $hasAccurateOffice = true;
+            $distance = self::distanceMeters(
+                (float) $position['latitude'], (float) $position['longitude'],
+                (float) $office->latitude, (float) $office->longitude,
+            );
+            if ($distance <= $office->radius_m) {
+                return ['office' => $office, 'distance' => round($distance, 2)];
+            }
+        }
+
+        if (! $hasAccurateOffice) {
+            $this->reject('Akurasi GPS belum cukup. Coba lagi di area terbuka.');
+        }
+        $this->reject('Lokasi berada di luar radius semua kantor yang diizinkan untuk jadwal ini.');
+    }
+
     private function inWindow(CarbonImmutable $now, string $workDate, $schedule, string $kind): bool
     {
         $open = $this->at($workDate, $schedule->{$kind.'_opens_at'}, $schedule->{$kind.'_open_day_offset'});
-        $close = $this->at($workDate, $schedule->{$kind.'_closes_at'}, $schedule->{$kind.'_close_day_offset'});
+        $close = $kind === 'check_out' && $schedule->checkout_follows_end
+            ? $this->at($workDate, $schedule->ends_at, $schedule->end_day_offset)
+            : $this->at($workDate, $schedule->{$kind.'_closes_at'}, $schedule->{$kind.'_close_day_offset'});
         return $now->betweenIncluded($open, $close);
     }
 
@@ -207,15 +276,20 @@ class AttendanceService
         return round($distance, 2);
     }
 
-    private function formatPreview($now, string $workDate, $schedule, $office, $record, bool $canIn, bool $canOut): array
+    private function formatPreview($now, string $workDate, $schedule, $offices, $record, bool $canIn, bool $canOut): array
     {
+        $officePayload = collect($offices)->map(fn ($office) => [
+            'id' => $office->id, 'name' => $office->name,
+            'latitude' => (float) $office->latitude, 'longitude' => (float) $office->longitude,
+            'radius_m' => $office->radius_m, 'max_accuracy_m' => $office->max_accuracy_m,
+        ])->values()->all();
+
         return [
             'server_time' => $now->toIso8601String(), 'work_date' => $workDate,
             'schedule' => ['id' => $schedule->id, 'name' => $schedule->name,
                 'starts_at' => $schedule->starts_at, 'ends_at' => $schedule->ends_at],
-            'office' => ['id' => $office->id, 'name' => $office->name,
-                'latitude' => (float) $office->latitude, 'longitude' => (float) $office->longitude,
-                'radius_m' => $office->radius_m, 'max_accuracy_m' => $office->max_accuracy_m],
+            'office' => $officePayload[0] ?? null,
+            'offices' => $officePayload,
             'attendance' => $record ? ['id' => $record->id,
                 'check_in_at' => $record->check_in_at?->toIso8601String(),
                 'check_out_at' => $record->check_out_at?->toIso8601String(),

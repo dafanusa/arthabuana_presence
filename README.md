@@ -1,6 +1,6 @@
 # Artha Buana Presence (ABP)
 
-Sistem kehadiran PT Artha Buana Primagoal: Laravel 12 + MySQL untuk website Admin/Super Admin dan REST API; Flutter untuk karyawan Android. Kedua aplikasi memakai database yang sama. Logo resmi tersedia tanpa perubahan di `backend/public/images/` dan `mobile_app/assets/branding/`.
+Sistem kehadiran PT Artha Buana Primacoal: Laravel 12 + MySQL untuk website Admin/Super Admin dan REST API; Flutter untuk karyawan Android. Kedua aplikasi memakai database yang sama. Logo resmi tersedia tanpa perubahan di `backend/public/images/` dan `mobile_app/assets/branding/`.
 
 ## Struktur dan tahapan
 

@@ -1,0 +1,22 @@
+@extends('layouts.app')
+@section('title', 'Proses Pendaftaran')
+@section('content')
+<div class="page-heading"><div><h1>Proses Pendaftaran</h1><p>Periksa identitas dan tentukan status akun karyawan.</p></div><a href="{{ route('employee-registrations.index') }}">Kembali ke daftar</a></div>
+<div class="row g-4">
+    <div class="col-lg-5"><section class="content-section h-100"><div class="section-heading"><h2>Data pendaftar</h2><span class="status {{ $registration->status === 'pending' ? 'status-scheduled' : ($registration->status === 'approved' ? 'status-present' : 'status-absent') }}">{{ ucfirst($registration->status) }}</span></div>
+        <dl class="row mb-0"><dt class="col-5">Nama</dt><dd class="col-7">{{ $registration->name }}</dd><dt class="col-5">ID karyawan</dt><dd class="col-7">{{ $registration->employee_code }}</dd><dt class="col-5">Departemen</dt><dd class="col-7">{{ $registration->department?->name ?: 'Belum dipilih' }}</dd><dt class="col-5">Jabatan</dt><dd class="col-7">{{ $registration->position?->name ?: 'Belum dipilih' }}</dd><dt class="col-5">Username</dt><dd class="col-7">{{ $registration->username }}</dd><dt class="col-5">Email</dt><dd class="col-7">{{ $registration->email }}</dd><dt class="col-5">Telepon</dt><dd class="col-7">{{ $registration->phone ?: '—' }}</dd><dt class="col-5">Didaftarkan</dt><dd class="col-7">{{ $registration->created_at->format('d/m/Y H:i') }} WIT</dd></dl>
+        @if ($registration->status !== 'pending')<hr><small class="text-secondary">Diproses oleh {{ $registration->reviewer?->name ?: '—' }} pada {{ $registration->reviewed_at?->format('d/m/Y H:i') ?: '—' }}.</small>@if($registration->rejection_reason)<p class="mt-2 mb-0"><strong>Alasan penolakan:</strong><br>{{ $registration->rejection_reason }}</p>@endif @endif
+    </section></div>
+    <div class="col-lg-7"><section class="content-section h-100">
+        @if ($registration->status === 'pending')
+            @php $defaultOffice = $offices->firstWhere('id', $defaultOfficeLocationId); $defaultSchedule = $schedules->firstWhere('id', $defaultScheduleId); @endphp
+            <h2 class="h5 mb-2">Konfirmasi dan buat akun</h2><p class="text-secondary">Departemen dan jabatan mengikuti pilihan karyawan. Lokasi kantor dan jadwal kerja menggunakan pengaturan default sistem.</p>
+            <div class="row g-3 mb-4"><div class="col-md-6"><div class="border rounded p-3"><small class="text-secondary d-block">Departemen</small><strong>{{ $registration->department?->name ?: 'Tidak tersedia' }}</strong></div></div><div class="col-md-6"><div class="border rounded p-3"><small class="text-secondary d-block">Jabatan</small><strong>{{ $registration->position?->name ?: 'Tidak tersedia' }}</strong></div></div><div class="col-md-6"><div class="border rounded p-3"><small class="text-secondary d-block">Lokasi default</small><strong>{{ $defaultOffice?->name ?: 'Belum diatur' }}</strong></div></div><div class="col-md-6"><div class="border rounded p-3"><small class="text-secondary d-block">Jadwal default</small><strong>{{ $defaultSchedule?->name ?: 'Belum diatur' }}</strong></div></div></div>
+            <form method="post" action="{{ route('employee-registrations.approve', $registration) }}" data-confirm="Akun karyawan akan dibuat dari data pendaftaran ini." data-confirm-title="Setujui pendaftaran" data-confirm-submit="Ya, setujui">@csrf<input type="hidden" name="effective_from" value="{{ now('Asia/Jayapura')->toDateString() }}"><button class="btn btn-primary" type="submit">Setujui dan buat akun</button></form>
+            <hr class="my-4"><h2 class="h5 mb-2">Tolak pendaftaran</h2><p class="text-secondary">Gunakan jika data tidak sesuai atau pendaftar bukan karyawan perusahaan.</p><form method="post" action="{{ route('employee-registrations.reject', $registration) }}" data-confirm="Pendaftaran ini akan ditolak. Alasan yang diisi tetap akan disimpan." data-confirm-title="Tolak pendaftaran" data-confirm-submit="Ya, tolak" data-confirm-danger="true">@csrf<div class="mb-3"><label class="form-label">Alasan penolakan (opsional)</label><textarea class="form-control" name="rejection_reason" rows="3"></textarea></div><button class="btn btn-outline-danger" type="submit">Tolak pendaftaran</button></form>
+        @else
+            <h2 class="h5">Pendaftaran sudah diproses</h2><p class="text-secondary mb-0">Tidak ada tindakan lanjutan yang dapat dilakukan pada pendaftaran ini.</p>
+        @endif
+    </section></div>
+</div>
+@endsection

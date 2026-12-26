@@ -5,6 +5,7 @@ import '../core/material_compat.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../core/abp_api.dart';
+import '../core/abp_feedback.dart';
 import '../core/abp_theme.dart';
 import '../core/formatters.dart';
 import '../widgets/abp_page_header.dart';
@@ -23,6 +24,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   List<Map<String, dynamic>> days = [];
   bool loading = false;
   String? error;
+  String range = 'month';
 
   @override
   void initState() {
@@ -50,14 +52,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final visible = selected == null
-        ? days
-        : days
-              .where(
-                (item) =>
-                    item['date'] == DateFormat('yyyy-MM-dd').format(selected!),
-              )
-              .toList();
+    final anchor = selected ?? focused;
+    final dayStart = DateTime(anchor.year, anchor.month, anchor.day);
+    final weekStart = dayStart.subtract(Duration(days: dayStart.weekday - 1));
+    final visible = days.where((item) {
+      final date = DateTime.tryParse(item['date']?.toString() ?? '');
+      if (date == null) return false;
+      final current = DateTime(date.year, date.month, date.day);
+      if (range == 'day') return current == dayStart;
+      if (range == 'week') return !current.isBefore(weekStart) && current.isBefore(weekStart.add(const Duration(days: 7)));
+      return true;
+    }).toList();
     return Scaffold(
       appBar: AbpPageHeader(
         title: 'Riwayat kehadiran',
@@ -92,6 +97,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
               style: TextStyle(color: AbpTheme.secondary, fontSize: 12),
             ),
             const SizedBox(height: 17),
+            Row(children: [
+              _rangeChip('day', 'Harian'),
+              const SizedBox(width: 8),
+              _rangeChip('week', 'Mingguan'),
+              const SizedBox(width: 8),
+              _rangeChip('month', 'Bulanan'),
+            ]),
+            const SizedBox(height: 12),
+            Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => _openCorrection(anchor), icon: const Icon(Icons.edit_calendar_outlined, size: 18), label: const Text('Ajukan koreksi'))),
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -257,5 +271,43 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ),
       ),
     );
+  }
+
+  Widget _rangeChip(String value, String label) => ChoiceChip(
+    label: Text(label), selected: range == value,
+    onSelected: (_) => setState(() { range = value; selected = null; }),
+    selectedColor: AbpTheme.green, labelStyle: TextStyle(color: range == value ? Colors.white : AbpTheme.navy, fontSize: 11, fontWeight: FontWeight.w700),
+  );
+
+  Future<void> _openCorrection(DateTime date) async {
+    final checkIn = TextEditingController();
+    final checkOut = TextEditingController();
+    final reason = TextEditingController();
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Ajukan koreksi absensi'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Align(alignment: Alignment.centerLeft, child: Text('Tanggal: ${DateFormat('dd MMM yyyy', 'id_ID').format(date)}', style: const TextStyle(color: AbpTheme.secondary, fontSize: 12))),
+          const SizedBox(height: 12),
+          TextField(controller: checkIn, keyboardType: TextInputType.datetime, decoration: const InputDecoration(labelText: 'Jam masuk', hintText: 'Contoh 07:05')),
+          const SizedBox(height: 10),
+          TextField(controller: checkOut, keyboardType: TextInputType.datetime, decoration: const InputDecoration(labelText: 'Jam pulang', hintText: 'Contoh 17:00')),
+          const SizedBox(height: 10),
+          TextField(controller: reason, maxLines: 3, decoration: const InputDecoration(labelText: 'Alasan koreksi', hintText: 'Contoh lupa menekan tombol absen')),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')), FilledButton(onPressed: () async {
+          if (reason.text.trim().isEmpty || (checkIn.text.trim().isEmpty && checkOut.text.trim().isEmpty)) return;
+          try {
+            await widget.api.post('/attendance-corrections', {'work_date': DateFormat('yyyy-MM-dd').format(date), 'check_in': checkIn.text.trim().isEmpty ? null : checkIn.text.trim(), 'check_out': checkOut.text.trim().isEmpty ? null : checkOut.text.trim(), 'reason': reason.text.trim()});
+            if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+          } catch (e) {
+            if (dialogContext.mounted) showAbpFeedback(dialogContext, AbpApi.errorMessage(e), success: false);
+          }
+        }, child: const Text('Kirim'))],
+      ),
+    );
+    checkIn.dispose(); checkOut.dispose(); reason.dispose();
+    if (submitted == true && mounted) showAbpFeedback(context, 'Koreksi berhasil dikirim ke admin.');
   }
 }

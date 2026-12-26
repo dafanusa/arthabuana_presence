@@ -14,7 +14,6 @@ class AttendanceProgressCard extends StatelessWidget {
     final absent = (month['absent'] as num?)?.toInt() ?? 0;
     final late = (month['late'] as num?)?.toInt() ?? 0;
     final total = present + leave + absent;
-    final onTime = (present - late).clamp(0, present).toInt();
     final attendanceRate = total > 0 ? present / total : 0.0;
 
     return Container(
@@ -100,10 +99,8 @@ class AttendanceProgressCard extends StatelessWidget {
           _line('Izin', leave, total, const Color(0xFF3267A7)),
           const SizedBox(height: 15),
           _line('Alpha', absent, total, const Color(0xFFB94B45)),
-          if (present > 0) ...[
-            const SizedBox(height: 15),
-            _line('Tepat waktu', onTime, present, const Color(0xFFB88924)),
-          ],
+          const SizedBox(height: 15),
+          _line('Terlambat', late, total, const Color(0xFFB88924)),
         ],
       ),
     );

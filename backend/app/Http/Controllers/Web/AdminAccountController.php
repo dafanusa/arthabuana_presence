@@ -66,6 +66,17 @@ class AdminAccountController extends Controller
         return back()->with('success', 'Status Admin diperbarui.');
     }
 
+    public function destroy(User $admin): RedirectResponse
+    {
+        $this->ensureAdmin($admin);
+        $before = $admin->getAttributes();
+        $admin->tokens()->delete();
+        AuditService::record('admin.delete', $admin, $before);
+        $admin->delete();
+
+        return redirect()->route('admins.index')->with('success', 'Akun Admin dihapus.');
+    }
+
     private function validated(Request $request, ?User $admin = null): array
     {
         return $request->validate([

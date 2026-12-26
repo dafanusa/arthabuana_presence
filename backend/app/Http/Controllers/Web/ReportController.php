@@ -84,12 +84,12 @@ class ReportController extends Controller
             'department_id' => ['nullable', 'integer', 'exists:departments,id'],
             'status' => ['nullable', 'in:present,late,leave,absent,not_arrived'],
         ]);
-        $base = CarbonImmutable::parse($data['date'] ?? now('Asia/Jakarta')->toDateString(), 'Asia/Jakarta');
+        $base = CarbonImmutable::parse($data['date'] ?? now('Asia/Jayapura')->toDateString(), 'Asia/Jayapura');
         [$start, $end] = match ($data['period'] ?? 'monthly') {
             'daily' => [$base, $base],
             'weekly' => [$base->startOfWeek(), $base->endOfWeek()],
             'yearly' => [$base->startOfYear(), $base->endOfYear()],
-            'custom' => [CarbonImmutable::parse($data['start_date'], 'Asia/Jakarta'), CarbonImmutable::parse($data['end_date'], 'Asia/Jakarta')],
+            'custom' => [CarbonImmutable::parse($data['start_date'], 'Asia/Jayapura'), CarbonImmutable::parse($data['end_date'], 'Asia/Jayapura')],
             default => [$base->startOfMonth(), $base->endOfMonth()],
         };
         if ($start->greaterThan($end) || $start->diffInDays($end) > 366) {

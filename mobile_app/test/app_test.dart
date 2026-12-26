@@ -39,13 +39,13 @@ void main() {
   testWidgets('ABP shows the branded splash before login', (tester) async {
     await tester.pumpWidget(AbpApp(api: _LoggedOutApi()));
 
-    expect(find.text('Artha Buana Presence'), findsOneWidget);
+    expect(find.text('MyABP'), findsOneWidget);
     expect(find.text('Employee Attendance Management System'), findsOneWidget);
 
     final image = tester.widget<Image>(find.byType(Image));
     expect(
       (image.image as AssetImage).assetName,
-      'assets/branding/logo-mark-artha-2026.png',
+      'assets/branding/logo-myabp.png',
     );
     await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('Masuk'), findsNothing);
@@ -143,7 +143,7 @@ void main() {
     await tester.pumpWidget(AbpApp(api: _LoggedInApi(withLeaveType: true)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1000));
-    expect(find.text('Artha Buana Presence'), findsOneWidget);
+    expect(find.text('MyABP'), findsOneWidget);
 
     final addLeave = find.text('Ajukan izin');
     await tester.ensureVisible(addLeave);

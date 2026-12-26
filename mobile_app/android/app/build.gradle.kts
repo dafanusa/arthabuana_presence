@@ -6,6 +6,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Firebase is enabled automatically after google-services.json is added.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
@@ -19,7 +24,7 @@ if (localPropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.arthabuanaprimagoal.abp_mobile"
+    namespace = "com.arthabuanaprimacoal.abp_mobile"
     compileSdk = 37
     ndkVersion = "28.2.13676358"
 
@@ -31,7 +36,7 @@ android {
     defaultConfig {
         manifestPlaceholders["mapsApiKey"] = localProperties.getProperty("MAPS_API_KEY", "")
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.arthabuanaprimagoal.abp_mobile"
+        applicationId = "com.arthabuanaprimacoal.abp_mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

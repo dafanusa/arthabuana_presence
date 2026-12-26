@@ -6,16 +6,22 @@ import 'package:flutter/services.dart';
 import 'core/abp_api.dart';
 import 'core/app_controller.dart';
 import 'core/abp_theme.dart';
+import 'core/abp_feedback.dart';
+import 'core/push_notification_service.dart';
 import 'core/material_compat.dart';
 import 'screens/home_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/leave_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/register_screen.dart';
+import 'screens/forgot_password_screen.dart';
+import 'screens/notifications_screen.dart';
 import 'widgets/curved_nav_bar.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID');
+  await PushNotificationService.initialize();
   runApp(const AbpApp());
 }
 
@@ -45,7 +51,7 @@ class _AbpAppState extends State<AbpApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Artha Buana Presence',
+    title: 'MyABP',
     debugShowCheckedModeBanner: false,
     theme: AbpTheme.data,
     locale: const Locale('id', 'ID'),
@@ -165,13 +171,13 @@ class _SplashScreen extends StatelessWidget {
                           ],
                         ),
                         child: Image.asset(
-                          'assets/branding/logo-mark-artha-2026.png',
+                          'assets/branding/logo-myabp.png',
                           fit: BoxFit.contain,
                         ),
                       ),
                       const SizedBox(height: 28),
                       const Text(
-                        'Artha Buana Presence',
+                                'MyABP',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: Colors.white,
@@ -199,7 +205,7 @@ class _SplashScreen extends StatelessWidget {
                 child: Padding(
                   padding: EdgeInsets.only(bottom: 35),
                   child: Text(
-                    'PT ARTHA BUANA PRIMAGOAL',
+                    'PT ARTHA BUANA PRIMACOAL',
                     style: TextStyle(
                       color: Color(0xFFCEE8E1),
                       fontSize: 10,
@@ -264,6 +270,21 @@ class _LoginScreenState extends State<_LoginScreen> {
     }
   }
 
+  Future<void> openForgotPassword() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => ForgotPasswordScreen(api: widget.app.api)),
+    );
+  }
+
+  Future<void> openRegister() async {
+    final message = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => RegisterScreen(api: widget.app.api)),
+    );
+    if (message != null && mounted) {
+      showAbpFeedback(context, message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Stack(
@@ -309,7 +330,7 @@ class _LoginScreenState extends State<_LoginScreen> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Image.asset(
-                              'assets/branding/logo-mark-artha-2026.png',
+                              'assets/branding/logo-myabp.png',
                               fit: BoxFit.contain,
                             ),
                           ),
@@ -319,7 +340,7 @@ class _LoginScreenState extends State<_LoginScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Artha Buana Presence',
+                                  'MyABP',
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 15,
@@ -366,10 +387,14 @@ class _LoginScreenState extends State<_LoginScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Image.asset(
-                                'assets/branding/logo-artha-2026.png',
+                              SizedBox(
                                 height: 72,
-                                alignment: Alignment.centerLeft,
+                                width: double.infinity,
+                                child: Image.asset(
+                                  'assets/branding/logo-artha-2026.png',
+                                  fit: BoxFit.contain,
+                                  alignment: Alignment.centerLeft,
+                                ),
                               ),
                               const SizedBox(height: 24),
                               const Text(
@@ -437,6 +462,20 @@ class _LoginScreenState extends State<_LoginScreen> {
                                 onPressed: busy ? null : submit,
                                 child: Text(busy ? 'Memproses...' : 'Masuk'),
                               ),
+                              const SizedBox(height: 10),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  TextButton(
+                                    onPressed: busy ? null : openRegister,
+                                    child: const Text('Daftar akun'),
+                                  ),
+                                  TextButton(
+                                    onPressed: busy ? null : openForgotPassword,
+                                    child: const Text('Lupa password?'),
+                                  ),
+                                ],
+                              ),
                             ],
                           ),
                         ),
@@ -480,6 +519,10 @@ class _AppShellState extends State<_AppShell> {
     });
   }
 
+  void openNotifications() {
+    Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => NotificationsScreen(api: widget.api)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -488,6 +531,7 @@ class _AppShellState extends State<_AppShell> {
         api: widget.api,
         onOpenTab: (index) => widget.app.selectedTab.value = index,
         onAddLeave: openLeaveForm,
+        onOpenNotifications: openNotifications,
       ),
       HistoryScreen(api: widget.api),
       LeaveScreen(key: leaveKey, api: widget.api),

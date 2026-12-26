@@ -22,7 +22,7 @@
                 <td><span class="table-person"><span class="person-avatar">{{ mb_strtoupper(mb_substr($employee->user->name, 0, 1)) }}</span><strong>{{ $employee->user->name }}</strong></span></td>
                 <td>{{ $employee->employee_code }}</td><td>{{ $employee->department->name }}</td><td>{{ $employee->position->name }}</td>
                 <td><span class="status {{ $employee->is_active ? 'status-present' : 'status-scheduled' }}">{{ $employee->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
-                <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ route('employees.show', $employee) }}">Lihat detail</a></td>
+                <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ route('employees.show', $employee) }}">Lihat detail</a>@if (auth()->user()->role->code === 'super_admin') <form class="d-inline" method="post" action="{{ route('employees.destroy', $employee) }}" data-confirm="Data karyawan ini akan dihapus." data-confirm-title="Hapus data karyawan" data-confirm-submit="Ya, hapus" data-confirm-danger="true">@csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger" type="submit">Hapus</button></form>@endif</td>
             </tr>
         @empty
             <tr><td colspan="6" class="text-center text-secondary py-4">Belum ada karyawan untuk filter ini.</td></tr>

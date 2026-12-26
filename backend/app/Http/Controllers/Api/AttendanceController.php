@@ -15,25 +15,40 @@ class AttendanceController extends Controller
     public function dashboard(Request $request, AttendanceService $service, AttendanceReportService $reports): JsonResponse
     {
         $employee = $request->user()->employee;
-        $now = CarbonImmutable::now('Asia/Jakarta');
+        $now = CarbonImmutable::now('Asia/Jayapura');
         $rows = $reports->rows($now->startOfMonth(), $now, $employee->id);
         $today = $service->preview($employee);
-        $officeLocation = $today['office'];
+        $todayOffices = $today['offices'] ?? ($today['office'] ? [$today['office']] : []);
+        $officeLocation = $todayOffices[0] ?? null;
+        if (count($todayOffices) > 1) {
+            $officeLocation['id'] = null;
+            $officeLocation['name'] = 'Beberapa lokasi absensi';
+            $officeLocation['offices'] = $todayOffices;
+        }
         if (! $officeLocation) {
             $date = $now->toDateString();
-            $assignment = $employee->schedules()->with('officeLocation')
+            $assignment = $employee->schedules()->with(['officeLocation', 'workSchedule.officeLocations'])
                 ->whereDate('effective_from', '<=', $date)
                 ->where(fn ($query) => $query->whereNull('effective_until')
                     ->orWhereDate('effective_until', '>=', $date))
                 ->latest('effective_from')->first();
-            $office = $assignment?->officeLocation ?? $employee->primaryOfficeLocation;
-            $officeLocation = $office ? [
-                'id' => $office->id,
-                'name' => $office->name,
-                'latitude' => (float) $office->latitude,
-                'longitude' => (float) $office->longitude,
-                'radius_m' => $office->radius_m,
-                'max_accuracy_m' => $office->max_accuracy_m,
+            $offices = $assignment?->workSchedule?->officeLocations;
+            if (! $offices || $offices->isEmpty()) {
+                $office = $assignment?->officeLocation ?? $employee->primaryOfficeLocation;
+                $offices = $office ? collect([$office]) : collect();
+            }
+            $officeLocation = $offices->isNotEmpty() ? [
+                'id' => $offices->count() === 1 ? $offices->first()->id : null,
+                'name' => $offices->count() === 1 ? $offices->first()->name : 'Beberapa lokasi absensi',
+                'latitude' => (float) $offices->first()->latitude,
+                'longitude' => (float) $offices->first()->longitude,
+                'radius_m' => $offices->first()->radius_m,
+                'max_accuracy_m' => $offices->first()->max_accuracy_m,
+                'offices' => $offices->map(fn ($item) => [
+                    'id' => $item->id, 'name' => $item->name,
+                    'latitude' => (float) $item->latitude, 'longitude' => (float) $item->longitude,
+                    'radius_m' => $item->radius_m, 'max_accuracy_m' => $item->max_accuracy_m,
+                ])->values()->all(),
             ] : null;
         }
 
@@ -66,14 +81,14 @@ class AttendanceController extends Controller
     public function history(Request $request, AttendanceReportService $reports): JsonResponse
     {
         $data = $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
-        $month = isset($data['month']) ? \Carbon\CarbonImmutable::createFromFormat('!Y-m', $data['month'], 'Asia/Jakarta')
-            : \Carbon\CarbonImmutable::now('Asia/Jakarta')->startOfMonth();
+        $month = isset($data['month']) ? \Carbon\CarbonImmutable::createFromFormat('!Y-m', $data['month'], 'Asia/Jayapura')
+            : \Carbon\CarbonImmutable::now('Asia/Jayapura')->startOfMonth();
 
         $records = $request->user()->employee->attendanceRecords()
             ->whereBetween('work_date', [$month->startOfMonth()->toDateString(), $month->endOfMonth()->toDateString()])
             ->orderByDesc('work_date')->get()->map(fn ($record) => $this->record($record));
 
-        $end = $month->endOfMonth()->min(\Carbon\CarbonImmutable::now('Asia/Jakarta'));
+        $end = $month->endOfMonth()->min(\Carbon\CarbonImmutable::now('Asia/Jayapura'));
         $days = $reports->rows($month->startOfMonth(), $end, $request->user()->employee->id)
             ->sortByDesc('date')->values();
 

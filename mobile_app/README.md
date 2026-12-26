@@ -17,7 +17,7 @@ Untuk ponsel fisik, ganti API_BASE_URL dengan IP LAN server. Login memakai akun 
 
 Beranda menampilkan lokasi kantor dari jadwal aktif karyawan, atau lokasi penugasan yang masih berlaku bila hari itu tidak ada jadwal. Pintasan **Cek lokasi** menuju kartu lokasi di bagian bawah, dan tombol **Buka petunjuk arah di Google Maps** membuka rute ke koordinat kantor. Tanpa API key Google, pratinjau memakai peta OpenStreetMap dengan atribusi; tombol rute tetap membuka Google Maps.
 
-Untuk menampilkan pratinjau peta Google di dalam aplikasi Android, aktifkan **Maps SDK for Android** dan billing pada proyek Google Cloud, lalu buat API key dengan pembatasan aplikasi Android untuk package `com.arthabuanaprimagoal.abp_mobile` dan SHA-1 sertifikat APK yang digunakan. Tambahkan baris berikut ke `android/local.properties` (file ini diabaikan Git), lalu build ulang APK:
+Untuk menampilkan pratinjau peta Google di dalam aplikasi Android, aktifkan **Maps SDK for Android** dan billing pada proyek Google Cloud, lalu buat API key dengan pembatasan aplikasi Android untuk package `com.arthabuanaprimacoal.abp_mobile` dan SHA-1 sertifikat APK yang digunakan. Tambahkan baris berikut ke `android/local.properties` (file ini diabaikan Git), lalu build ulang APK:
 
 ```properties
 MAPS_API_KEY=isi_api_key_anda

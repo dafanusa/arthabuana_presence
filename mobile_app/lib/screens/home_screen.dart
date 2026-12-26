@@ -1,6 +1,7 @@
 import 'package:geolocator/geolocator.dart';
 
 import '../core/abp_api.dart';
+import '../core/abp_feedback.dart';
 import '../core/abp_theme.dart';
 import '../core/formatters.dart';
 import '../core/location_service.dart';
@@ -14,11 +15,13 @@ class HomeScreen extends StatefulWidget {
     required this.api,
     required this.onOpenTab,
     required this.onAddLeave,
+    required this.onOpenNotifications,
   });
 
   final AbpApi api;
   final ValueChanged<int> onOpenTab;
   final VoidCallback onAddLeave;
+  final VoidCallback onOpenNotifications;
 
   @override
   State<HomeScreen> createState() => HomeScreenState();
@@ -115,13 +118,11 @@ class HomeScreenState extends State<HomeScreen> {
         AbpLocation.payload(position!),
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(result['message'].toString())));
+      showAbpFeedback(context, result['message'].toString());
       await refresh();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(AbpApi.errorMessage(e))));
+        showAbpFeedback(context, AbpApi.errorMessage(e), success: false);
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -132,9 +133,19 @@ class HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final today = asMap(dashboard?['today']);
     final schedule = asMap(today['schedule']);
-    final office = asMap(today['office']);
+    final todayOffices = asList(today['offices']);
+    final office = _closestOffice(
+      todayOffices.isNotEmpty ? todayOffices : [asMap(today['office'])],
+      position,
+    );
     final assignedOffice = asMap(dashboard?['office_location']);
-    final mapOffice = assignedOffice.isNotEmpty ? assignedOffice : office;
+    final assignedOffices = asList(assignedOffice['offices']);
+    final mapOffice = _closestOffice(
+      assignedOffices.isNotEmpty
+          ? assignedOffices
+          : [assignedOffice.isNotEmpty ? assignedOffice : office],
+      position,
+    );
     final attendance = asMap(today['attendance']);
     final month = asMap(dashboard?['month']);
     final recent = asList(dashboard?['recent']);
@@ -376,6 +387,29 @@ class HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Map<String, dynamic> _closestOffice(
+    List<Map<String, dynamic>> offices,
+    Position? currentPosition,
+  ) {
+    final valid = offices.where((item) {
+      return item['latitude'] is num && item['longitude'] is num;
+    }).toList();
+    if (valid.isEmpty || currentPosition == null) {
+      return valid.isEmpty ? <String, dynamic>{} : valid.first;
+    }
+    return valid.reduce((closest, candidate) {
+      final closestDistance = AbpLocation.distanceMeters(
+        currentPosition,
+        closest,
+      );
+      final candidateDistance = AbpLocation.distanceMeters(
+        currentPosition,
+        candidate,
+      );
+      return candidateDistance < closestDistance ? candidate : closest;
+    });
+  }
+
   Widget _hero(
     Map<String, dynamic> today,
     Map<String, dynamic> schedule,
@@ -410,7 +444,7 @@ class HomeScreenState extends State<HomeScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Image.asset(
-                    'assets/branding/logo-mark-artha-2026.png',
+                    'assets/branding/logo-myabp.png',
                     fit: BoxFit.contain,
                   ),
                 ),
@@ -420,7 +454,7 @@ class HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Artha Buana Presence',
+                        'MyABP',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 15,
@@ -438,6 +472,12 @@ class HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
+                ),
+                IconButton(
+                  onPressed: widget.onOpenNotifications,
+                  tooltip: 'Notifikasi',
+                  color: Colors.white,
+                  icon: const Icon(Icons.notifications_none_rounded),
                 ),
                 IconButton(
                   onPressed: busy ? null : refresh,

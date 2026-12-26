@@ -21,6 +21,7 @@ class AttendanceRecord extends Model
     }
 
     public function employee(): BelongsTo { return $this->belongsTo(Employee::class); }
+    public function employeeSchedule(): BelongsTo { return $this->belongsTo(EmployeeSchedule::class); }
     public function workSchedule(): BelongsTo { return $this->belongsTo(WorkSchedule::class); }
     public function officeLocation(): BelongsTo { return $this->belongsTo(OfficeLocation::class); }
 }

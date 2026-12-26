@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "949188472067",
+    "project_id": "myabp-production",
+    "storage_bucket": "myabp-production.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:949188472067:android:2afbb0a3802fa8ffb48d36",
+        "android_client_info": {
+          "package_name": "com.arthabuanaprimacoal.abp_mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAXzD2RtqSrnG1hyF8BbPI42ZIpl8tmG6s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
