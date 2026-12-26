@@ -1,0 +1,4 @@
+storeFile=C:/secure/abp-release.jks
+storePassword=ISI_PASSWORD_KEYSTORE
+keyAlias=abp
+keyPassword=ISI_PASSWORD_KEY

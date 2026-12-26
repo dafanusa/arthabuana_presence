@@ -1,0 +1,34 @@
+@extends('layouts.app')
+@section('title', 'Karyawan')
+@section('content')
+<div class="page-heading">
+    <div><h1>Karyawan</h1><p>Data akun, departemen, jabatan, dan penempatan tim.</p></div>
+    @if (auth()->user()->role->code === 'super_admin')
+        <a class="btn btn-primary" href="{{ route('employees.create') }}">+ Tambah Karyawan</a>
+    @endif
+</div>
+<section class="content-section">
+    <div class="section-heading"><h2>Daftar karyawan</h2><span class="list-count">{{ $employees->total() }} karyawan</span></div>
+    <form method="get" class="row g-2 mb-4 align-items-end">
+        <div class="col-md-4"><label class="form-label" for="employee-search">Cari karyawan</label><input id="employee-search" class="form-control" name="q" value="{{ request('q') }}" placeholder="Nama karyawan"></div>
+        <div class="col-md-3"><label class="form-label" for="employee-department">Departemen</label><select id="employee-department" class="form-select" name="department_id"><option value="">Semua departemen</option>@foreach ($departments as $department)<option value="{{ $department->id }}" @selected(request('department_id') == $department->id)>{{ $department->name }}</option>@endforeach</select></div>
+        <div class="col-auto"><button class="btn btn-outline-primary">Terapkan filter</button></div>
+    </form>
+    <div class="table-responsive"><table class="table table-hover align-middle">
+        <thead><tr><th>Nama</th><th>ID Karyawan</th><th>Departemen</th><th>Jabatan</th><th>Status</th><th class="text-end">Tindakan</th></tr></thead>
+        <tbody>
+        @forelse ($employees as $employee)
+            <tr>
+                <td><span class="table-person"><span class="person-avatar">{{ mb_strtoupper(mb_substr($employee->user->name, 0, 1)) }}</span><strong>{{ $employee->user->name }}</strong></span></td>
+                <td>{{ $employee->employee_code }}</td><td>{{ $employee->department->name }}</td><td>{{ $employee->position->name }}</td>
+                <td><span class="status {{ $employee->is_active ? 'status-present' : 'status-scheduled' }}">{{ $employee->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
+                <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ route('employees.show', $employee) }}">Lihat detail</a></td>
+            </tr>
+        @empty
+            <tr><td colspan="6" class="text-center text-secondary py-4">Belum ada karyawan untuk filter ini.</td></tr>
+        @endforelse
+        </tbody>
+    </table></div>
+    <div class="mt-3">{{ $employees->links() }}</div>
+</section>
+@endsection
