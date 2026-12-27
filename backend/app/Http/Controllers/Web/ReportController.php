@@ -15,6 +15,9 @@ use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -45,16 +48,20 @@ class ReportController extends Controller
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Kehadiran');
-        $sheet->fromArray(['Tanggal', 'ID Karyawan', 'Nama', 'Lokasi Kerja', 'Jadwal', 'Masuk', 'Pulang', 'Status', 'Terlambat (menit)'], null, 'A1');
+        $sheet->setTitle('Matriks Bulanan');
+        $this->buildMonthlyMatrix($sheet, $rows, $start, $end);
+
+        $detailSheet = $spreadsheet->createSheet();
+        $detailSheet->setTitle('Detail Kehadiran');
+        $detailSheet->fromArray(['Tanggal', 'ID Karyawan', 'Nama', 'Lokasi Kerja', 'Jadwal', 'Masuk', 'Pulang', 'Status', 'Terlambat (menit)'], null, 'A1');
         foreach ($rows->values() as $index => $row) {
-            $sheet->fromArray([$row['date'], $row['employee_code'], $row['name'], $row['department'],
+            $detailSheet->fromArray([$row['date'], $row['employee_code'], $row['name'], $row['department'],
                 $row['schedule'], $row['check_in_at'], $row['check_out_at'], __('status.'.$row['status']), $row['late_minutes']],
                 null, 'A'.($index + 2));
         }
-        $sheet->getStyle('A1:I1')->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
-        $sheet->getStyle('A1:I1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('203050');
-        foreach (range('A', 'I') as $column) { $sheet->getColumnDimension($column)->setAutoSize(true); }
+        $detailSheet->getStyle('A1:I1')->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+        $detailSheet->getStyle('A1:I1')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('203050');
+        foreach (range('A', 'I') as $column) { $detailSheet->getColumnDimension($column)->setAutoSize(true); }
 
         $summarySheet = $spreadsheet->createSheet();
         $summarySheet->setTitle('Rekap Karyawan');
@@ -73,6 +80,123 @@ class ReportController extends Controller
             $spreadsheet->disconnectWorksheets();
         }, 'abp-kehadiran-'.$start->format('Ymd').'-'.$end->format('Ymd').'.xlsx',
             ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    private function buildMonthlyMatrix($sheet, Collection $rows, CarbonImmutable $start, CarbonImmutable $end): void
+    {
+        $days = [];
+        for ($date = $start->startOfDay(); $date->lessThanOrEqualTo($end); $date = $date->addDay()) {
+            $days[] = $date;
+        }
+
+        $firstDayColumn = 3;
+        $lastDayColumn = $firstDayColumn + count($days) - 1;
+        $firstTotalColumn = $lastDayColumn + 1;
+        $lastColumn = $firstTotalColumn + 4;
+        $firstDayLetter = Coordinate::stringFromColumnIndex($firstDayColumn);
+        $lastDayLetter = Coordinate::stringFromColumnIndex($lastDayColumn);
+        $firstTotalLetter = Coordinate::stringFromColumnIndex($firstTotalColumn);
+        $lastLetter = Coordinate::stringFromColumnIndex($lastColumn);
+        $monthTitle = count($days) <= 31 && $start->isSameMonth($end)
+            ? 'BULAN: '.mb_strtoupper($start->locale('id')->translatedFormat('F Y'))
+            : 'REKAP KEHADIRAN: '.$start->format('d/m/Y').' - '.$end->format('d/m/Y');
+
+        $sheet->mergeCells("A1:{$lastLetter}1");
+        $sheet->setCellValue('A1', $monthTitle);
+        $sheet->mergeCells('A2:A3');
+        $sheet->mergeCells('B2:B3');
+        $sheet->setCellValue('A2', 'NO');
+        $sheet->setCellValue('B2', 'NAMA');
+        $sheet->mergeCells("{$firstDayLetter}2:{$lastDayLetter}2");
+        $sheet->setCellValue("{$firstDayLetter}2", $start->isSameMonth($end) ? mb_strtoupper($start->locale('id')->translatedFormat('F')) : 'TANGGAL');
+        $sheet->mergeCells("{$firstTotalLetter}2:{$lastLetter}2");
+        $sheet->setCellValue("{$firstTotalLetter}2", 'JUMLAH');
+
+        foreach ($days as $index => $date) {
+            $column = Coordinate::stringFromColumnIndex($firstDayColumn + $index);
+            $sheet->setCellValue("{$column}3", $date->day);
+        }
+        foreach (['H', 'S', 'I', 'A', 'C'] as $index => $code) {
+            $sheet->setCellValue(Coordinate::stringFromColumnIndex($firstTotalColumn + $index).'3', $code);
+        }
+
+        $daily = $rows->keyBy(fn (array $row) => ($row['employee_id'] ?? $row['employee_code'].'|'.$row['name']).'|'.$row['date']);
+        $employees = $rows->groupBy(fn (array $row) => $row['employee_id'] ?? $row['employee_code'].'|'.$row['name']);
+        foreach ($employees as $employeeRows) {
+            $employeeRows->sortBy('date');
+        }
+        $employees = $employees->sortBy(fn (Collection $items) => $items->first()['employee_code'])->values();
+
+        foreach ($employees as $employeeIndex => $employeeRows) {
+            $first = $employeeRows->first();
+            $excelRow = $employeeIndex + 4;
+            $employeeKey = $first['employee_id'] ?? $first['employee_code'].'|'.$first['name'];
+            $sheet->setCellValue("A{$excelRow}", $employeeIndex + 1);
+            $sheet->setCellValue("B{$excelRow}", $first['name']);
+            $counts = ['H' => 0, 'S' => 0, 'I' => 0, 'A' => 0, 'C' => 0];
+            foreach ($days as $dayIndex => $date) {
+                $column = Coordinate::stringFromColumnIndex($firstDayColumn + $dayIndex);
+                $row = $daily->get($employeeKey.'|'.$date->toDateString());
+                $code = $row ? $this->attendanceCode($row) : '';
+                if ($code !== '') {
+                    $sheet->setCellValue("{$column}{$excelRow}", $code);
+                    $counts[$code]++;
+                }
+            }
+            foreach (array_keys($counts) as $countIndex => $code) {
+                $sheet->setCellValue(Coordinate::stringFromColumnIndex($firstTotalColumn + $countIndex).$excelRow, $counts[$code]);
+            }
+        }
+
+        $lastDataRow = max(3, $employees->count() + 3);
+        $sheet->getStyle("A1:{$lastLetter}{$lastDataRow}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+        $sheet->getStyle("A1:{$lastLetter}3")->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle("A1:{$lastLetter}1")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFFFFF');
+        $sheet->getStyle("A1:{$lastLetter}1")->getFont()->getColor()->setRGB('172b4d')->setBold(true)->setSize(14);
+        $sheet->getStyle("A2:{$lastDayLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('08A9E6');
+        $sheet->getStyle("{$firstTotalLetter}2:{$lastLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('082C69');
+        $sheet->getStyle("A1:{$lastLetter}{$lastDataRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('777777');
+        $sheet->getStyle("A1:{$lastLetter}3")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("{$firstDayLetter}4:{$lastDayLetter}{$lastDataRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("{$firstTotalLetter}3:{$lastLetter}{$lastDataRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getColumnDimension('A')->setWidth(7);
+        $sheet->getColumnDimension('B')->setWidth(32);
+        for ($index = 0; $index < count($days); $index++) {
+            $column = Coordinate::stringFromColumnIndex($firstDayColumn + $index);
+            $sheet->getColumnDimension($column)->setWidth(4.5);
+            if ($days[$index]->isSunday()) {
+                $sheet->getStyle("{$column}3:{$column}{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('C00000');
+                $sheet->getStyle("{$column}3:{$column}{$lastDataRow}")->getFont()->getColor()->setRGB('FFFFFF');
+            }
+        }
+        foreach (['H' => '164F9C', 'S' => 'FFF200', 'I' => 'A9D5F2', 'A' => 'F21B1B', 'C' => 'B9D99B'] as $code => $color) {
+            $column = Coordinate::stringFromColumnIndex($firstTotalColumn + array_search($code, ['H', 'S', 'I', 'A', 'C'], true));
+            $sheet->getStyle("{$column}3:{$column}{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($color);
+        }
+        $sheet->freezePane('C4');
+        $sheet->setAutoFilter("A3:{$lastLetter}{$lastDataRow}");
+    }
+
+    private function attendanceCode(array $row): string
+    {
+        return match ($row['status']) {
+            'present', 'late' => 'H',
+            'absent' => 'A',
+            'leave' => $this->leaveCode($row),
+            default => '',
+        };
+    }
+
+    private function leaveCode(array $row): string
+    {
+        $type = mb_strtolower((string) ($row['leave_type'] ?? '').' '.($row['leave_type_code'] ?? ''));
+        if (str_contains($type, 'sakit') || str_contains($type, 'sick')) {
+            return 'S';
+        }
+        if (str_contains($type, 'cuti') || str_contains($type, 'annual')) {
+            return 'C';
+        }
+        return 'I';
     }
 
     public function pdf(Request $request, AttendanceReportService $service)
