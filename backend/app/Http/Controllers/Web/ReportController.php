@@ -48,7 +48,7 @@ class ReportController extends Controller
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Matriks Bulanan');
+        $sheet->setTitle('Matriks');
         $this->buildMonthlyMatrix($sheet, $rows, $start, $end);
 
         $detailSheet = $spreadsheet->createSheet();
@@ -84,6 +84,24 @@ class ReportController extends Controller
 
     private function buildMonthlyMatrix($sheet, Collection $rows, CarbonImmutable $start, CarbonImmutable $end): void
     {
+        if ($start->startOfMonth()->lessThan($end->startOfMonth())) {
+            $row = 1;
+            for ($month = $start->startOfMonth(); $month->lessThanOrEqualTo($end); $month = $month->addMonth()) {
+                $monthStart = $month->greaterThan($start) ? $month : $start;
+                $monthEnd = $month->endOfMonth()->lessThan($end) ? $month->endOfMonth() : $end;
+                $monthRows = $rows->filter(fn (array $item) => $item['date'] >= $monthStart->toDateString()
+                    && $item['date'] <= $monthEnd->toDateString())->values();
+                $this->buildMatrixBlock($sheet, $monthRows, $monthStart, $monthEnd, $row);
+                $row += $monthRows->groupBy(fn (array $item) => $item['employee_id'] ?? $item['employee_code'].'|'.$item['name'])->count() + 5;
+            }
+            return;
+        }
+
+        $this->buildMatrixBlock($sheet, $rows, $start, $end, 1);
+    }
+
+    private function buildMatrixBlock($sheet, Collection $rows, CarbonImmutable $start, CarbonImmutable $end, int $startRow): void
+    {
         $days = [];
         for ($date = $start->startOfDay(); $date->lessThanOrEqualTo($end); $date = $date->addDay()) {
             $days[] = $date;
@@ -101,23 +119,27 @@ class ReportController extends Controller
             ? 'BULAN: '.mb_strtoupper($start->locale('id')->translatedFormat('F Y'))
             : 'REKAP KEHADIRAN: '.$start->format('d/m/Y').' - '.$end->format('d/m/Y');
 
-        $sheet->mergeCells("A1:{$lastLetter}1");
-        $sheet->setCellValue('A1', $monthTitle);
-        $sheet->mergeCells('A2:A3');
-        $sheet->mergeCells('B2:B3');
-        $sheet->setCellValue('A2', 'NO');
-        $sheet->setCellValue('B2', 'NAMA');
-        $sheet->mergeCells("{$firstDayLetter}2:{$lastDayLetter}2");
-        $sheet->setCellValue("{$firstDayLetter}2", $start->isSameMonth($end) ? mb_strtoupper($start->locale('id')->translatedFormat('F')) : 'TANGGAL');
-        $sheet->mergeCells("{$firstTotalLetter}2:{$lastLetter}2");
-        $sheet->setCellValue("{$firstTotalLetter}2", 'JUMLAH');
+        $titleRow = $startRow;
+        $groupHeaderRow = $startRow + 1;
+        $dateHeaderRow = $startRow + 2;
+        $dataStartRow = $startRow + 3;
+        $sheet->mergeCells("A{$titleRow}:{$lastLetter}{$titleRow}");
+        $sheet->setCellValue("A{$titleRow}", $monthTitle);
+        $sheet->mergeCells("A{$groupHeaderRow}:A{$dateHeaderRow}");
+        $sheet->mergeCells("B{$groupHeaderRow}:B{$dateHeaderRow}");
+        $sheet->setCellValue("A{$groupHeaderRow}", 'NO');
+        $sheet->setCellValue("B{$groupHeaderRow}", 'NAMA');
+        $sheet->mergeCells("{$firstDayLetter}{$groupHeaderRow}:{$lastDayLetter}{$groupHeaderRow}");
+        $sheet->setCellValue("{$firstDayLetter}{$groupHeaderRow}", mb_strtoupper($start->locale('id')->translatedFormat('F')));
+        $sheet->mergeCells("{$firstTotalLetter}{$groupHeaderRow}:{$lastLetter}{$groupHeaderRow}");
+        $sheet->setCellValue("{$firstTotalLetter}{$groupHeaderRow}", 'JUMLAH');
 
         foreach ($days as $index => $date) {
             $column = Coordinate::stringFromColumnIndex($firstDayColumn + $index);
-            $sheet->setCellValue("{$column}3", $date->day);
+            $sheet->setCellValue("{$column}{$dateHeaderRow}", $date->day);
         }
         foreach (['H', 'S', 'I', 'A', 'C'] as $index => $code) {
-            $sheet->setCellValue(Coordinate::stringFromColumnIndex($firstTotalColumn + $index).'3', $code);
+            $sheet->setCellValue(Coordinate::stringFromColumnIndex($firstTotalColumn + $index).$dateHeaderRow, $code);
         }
 
         $daily = $rows->keyBy(fn (array $row) => ($row['employee_id'] ?? $row['employee_code'].'|'.$row['name']).'|'.$row['date']);
@@ -129,7 +151,7 @@ class ReportController extends Controller
 
         foreach ($employees as $employeeIndex => $employeeRows) {
             $first = $employeeRows->first();
-            $excelRow = $employeeIndex + 4;
+            $excelRow = $employeeIndex + $dataStartRow;
             $employeeKey = $first['employee_id'] ?? $first['employee_code'].'|'.$first['name'];
             $sheet->setCellValue("A{$excelRow}", $employeeIndex + 1);
             $sheet->setCellValue("B{$excelRow}", $first['name']);
@@ -162,40 +184,42 @@ class ReportController extends Controller
             }
         }
 
-        $lastDataRow = max(3, $employees->count() + 3);
-        $sheet->getStyle("A1:{$lastLetter}{$lastDataRow}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
-        $sheet->getStyle("A1:{$lastLetter}3")->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
-        $sheet->getStyle("A1:{$lastLetter}1")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFFFFF');
-        $font = $sheet->getStyle("A1:{$lastLetter}1")->getFont();
+        $lastDataRow = max($dateHeaderRow, $employees->count() + $dataStartRow - 1);
+        $sheet->getStyle("A{$titleRow}:{$lastLetter}{$lastDataRow}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
+        $sheet->getStyle("A{$groupHeaderRow}:{$lastLetter}{$dateHeaderRow}")->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle("A{$titleRow}:{$lastLetter}{$titleRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFFFFF');
+        $font = $sheet->getStyle("A{$titleRow}:{$lastLetter}{$titleRow}")->getFont();
         $font->getColor()->setRGB('172b4d');
         $font->setBold(true);
         $font->setSize(14);
-        $sheet->getStyle("A2:{$lastDayLetter}2")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('08A9E6');
-        $sheet->getStyle("A3:B3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('08A9E6');
-        $sheet->getStyle("{$firstDayLetter}3:{$lastDayLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('59636E');
-        $sheet->getStyle("{$firstDayLetter}3:{$lastDayLetter}3")->getFont()->getColor()->setRGB('FFFFFF');
-        $sheet->getStyle("{$firstTotalLetter}2:{$lastLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('082C69');
-        $sheet->getStyle("A1:{$lastLetter}{$lastDataRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('777777');
-        $sheet->getStyle("A1:{$lastLetter}3")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle("{$firstDayLetter}4:{$lastDayLetter}{$lastDataRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle("{$firstTotalLetter}3:{$lastLetter}{$lastDataRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("A{$groupHeaderRow}:{$lastDayLetter}{$groupHeaderRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('08A9E6');
+        $sheet->getStyle("A{$dateHeaderRow}:B{$dateHeaderRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('08A9E6');
+        $sheet->getStyle("{$firstDayLetter}{$dateHeaderRow}:{$lastDayLetter}{$dateHeaderRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('59636E');
+        $sheet->getStyle("{$firstDayLetter}{$dateHeaderRow}:{$lastDayLetter}{$dateHeaderRow}")->getFont()->getColor()->setRGB('FFFFFF');
+        $sheet->getStyle("{$firstTotalLetter}{$groupHeaderRow}:{$lastLetter}{$dateHeaderRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('082C69');
+        $sheet->getStyle("A{$titleRow}:{$lastLetter}{$lastDataRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('777777');
+        $sheet->getStyle("A{$groupHeaderRow}:{$lastLetter}{$dateHeaderRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("{$firstDayLetter}{$dataStartRow}:{$lastDayLetter}{$lastDataRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("{$firstTotalLetter}{$dateHeaderRow}:{$lastLetter}{$lastDataRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         $sheet->getColumnDimension('A')->setWidth(7);
         $sheet->getColumnDimension('B')->setWidth(32);
         for ($index = 0; $index < count($days); $index++) {
             $column = Coordinate::stringFromColumnIndex($firstDayColumn + $index);
             $sheet->getColumnDimension($column)->setWidth(4.5);
             if ($days[$index]->isSunday()) {
-                $sheet->getStyle("{$column}3:{$column}{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('C00000');
-                $sheet->getStyle("{$column}3:{$column}{$lastDataRow}")->getFont()->getColor()->setRGB('FFFFFF');
+                $sheet->getStyle("{$column}{$dateHeaderRow}:{$column}{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('C00000');
+                $sheet->getStyle("{$column}{$dateHeaderRow}:{$column}{$lastDataRow}")->getFont()->getColor()->setRGB('FFFFFF');
             }
         }
         foreach (['H' => '164F9C', 'S' => 'FFF200', 'I' => 'A9D5F2', 'A' => 'F21B1B', 'C' => 'B9D99B'] as $code => $color) {
             $column = Coordinate::stringFromColumnIndex($firstTotalColumn + array_search($code, ['H', 'S', 'I', 'A', 'C'], true));
-            $sheet->getStyle("{$column}4:{$column}{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(match ($code) {
+            $sheet->getStyle("{$column}{$dataStartRow}:{$column}{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(match ($code) {
                 'H' => 'FFFFFF', 'S' => 'FFF2CC', 'I' => 'BDD7EE', 'A' => 'E6B8E8', 'C' => 'C6E0B4',
             });
         }
-        $sheet->freezePane('C4');
+        if ($startRow === 1) {
+            $sheet->freezePane('C4');
+        }
     }
 
     private function attendanceCode(array $row): string
