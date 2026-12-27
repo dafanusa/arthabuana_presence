@@ -10,6 +10,7 @@
 
 <div class="summary-strip">
     <div><span class="metric-icon"><svg aria-hidden="true"><use href="#icon-users"/></svg></span><small>Karyawan Aktif</small><strong>{{ $totalEmployees }}</strong><em>Total karyawan</em></div>
+    <div><span class="metric-icon"><svg aria-hidden="true"><use href="#icon-users"/></svg></span><small>Karyawan Nonaktif</small><strong>{{ $totalInactiveEmployees }}</strong><em>Tetap tersimpan</em></div>
     <div><span class="metric-icon"><svg aria-hidden="true"><use href="#icon-shield"/></svg></span><small>Hadir</small><strong>{{ ($counts['present'] ?? 0) + ($counts['late'] ?? 0) }}</strong><em>Tercatat hadir</em></div>
     <div><span class="metric-icon"><svg aria-hidden="true"><use href="#icon-clock"/></svg></span><small>Belum Hadir</small><strong>{{ $counts['not_arrived'] ?? 0 }}</strong><em>Menunggu absensi</em></div>
     <div><span class="metric-icon"><svg aria-hidden="true"><use href="#icon-clock"/></svg></span><small>Terlambat</small><strong>{{ $counts['late'] ?? 0 }}</strong><em>Lewat jam masuk</em></div>
@@ -23,6 +24,17 @@
     <a href="{{ route('leaves.index') }}"><span class="shortcut-icon"><svg aria-hidden="true"><use href="#icon-document"/></svg></span><span><strong>Pengajuan izin</strong><small>Tinjau permintaan</small></span><b aria-hidden="true">›</b></a>
     <a href="{{ route('reports.index') }}"><span class="shortcut-icon"><svg aria-hidden="true"><use href="#icon-chart"/></svg></span><span><strong>Laporan</strong><small>Rekap dan ekspor data</small></span><b aria-hidden="true">›</b></a>
 </div>
+
+<section class="content-section">
+    <div class="section-heading"><div><h2>Status karyawan</h2><small class="text-secondary">Karyawan nonaktif tetap tampil dan dapat diaktifkan kembali.</small></div><a href="{{ route('employees.index') }}">Kelola karyawan</a></div>
+    <div class="table-responsive"><table class="table table-hover align-middle">
+        <thead><tr><th>Nama</th><th>ID Karyawan</th><th>Lokasi Kerja</th><th>Jabatan</th><th>Status</th></tr></thead>
+        <tbody>@forelse ($employees as $employee)
+            @php($employeeName = $employee->user?->name ?: 'Karyawan sudah dihapus')
+            <tr><td><span class="table-person"><span class="person-avatar">{{ mb_strtoupper(mb_substr($employeeName, 0, 1)) }}</span><strong>{{ $employeeName }}</strong></span></td><td>{{ $employee->employee_code ?: '-' }}</td><td>{{ $employee->department?->name ?: 'Data tidak tersedia' }}</td><td>{{ $employee->position?->name ?: 'Data tidak tersedia' }}</td><td><span class="status {{ $employee->is_active ? 'status-present' : 'status-scheduled' }}">{{ $employee->is_active ? 'Aktif' : 'Nonaktif' }}</span></td></tr>
+        @empty <tr><td colspan="5" class="text-center text-secondary py-4">Belum ada data karyawan.</td></tr>@endforelse</tbody>
+    </table></div>
+</section>
 
 @php
     $presentToday = ($counts['present'] ?? 0) + ($counts['late'] ?? 0);
@@ -58,7 +70,7 @@
 <section class="content-section">
     <div class="section-heading"><h2>Kehadiran hari ini</h2><a href="{{ route('attendance.index', ['date' => $date->toDateString()]) }}">Lihat semua</a></div>
     <div class="table-responsive"><table class="table table-hover align-middle">
-        <thead><tr><th>Nama</th><th>ID Karyawan</th><th>Departemen</th><th>Masuk</th><th>Pulang</th><th>Status</th></tr></thead>
+        <thead><tr><th>Nama</th><th>ID Karyawan</th><th>Lokasi Kerja</th><th>Masuk</th><th>Pulang</th><th>Status</th></tr></thead>
         <tbody>@forelse ($rows as $row)
             <tr><td><span class="table-person"><span class="person-avatar">{{ mb_strtoupper(mb_substr($row['name'], 0, 1)) }}</span><strong>{{ $row['name'] }}</strong></span></td><td>{{ $row['employee_code'] }}</td><td>{{ $row['department'] }}</td>
                 <td>{{ $row['check_in_at'] ?? '—' }}</td><td>{{ $row['check_out_at'] ?? '—' }}</td>
@@ -92,10 +104,10 @@
     </div>
 </section>
 <div class="row g-4 mt-1">
-    <div class="col-lg-6"><section class="content-section h-100"><div class="section-heading"><h2>Per Departemen</h2></div>
+    <div class="col-lg-6"><section class="content-section h-100"><div class="section-heading"><h2>Per Lokasi Kerja</h2></div>
         @forelse ($departments as $name => $count)
             <div class="department-line"><span>{{ $name }}</span><div class="bar-track"><div class="bar-fill" style="width:{{ $totalScheduled ? round($count / $totalScheduled * 100) : 0 }}%"></div></div><strong>{{ $count }}</strong></div>
-        @empty <p class="text-secondary mb-0">Belum ada data departemen.</p> @endforelse
+        @empty <p class="text-secondary mb-0">Belum ada data lokasi kerja.</p> @endforelse
     </section></div>
     <div class="col-lg-6"><section class="content-section h-100"><div class="section-heading"><h2>Aktivitas Terbaru</h2><a href="{{ route('audit.index') }}">Audit log</a></div>
         <p class="text-secondary mb-3">{{ $totalAdmins }} akun Admin aktif</p>

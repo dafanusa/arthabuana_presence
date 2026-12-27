@@ -85,8 +85,8 @@ class _OfficeLocationCardState extends State<OfficeLocationCard> {
     final status =
         widget.gpsError ??
         (widget.distance == null
-            ? 'Perbarui GPS untuk melihat jarak Anda ke kantor.'
-            : '${widget.distance!.round()} m dari kantor · '
+            ? 'Perbarui GPS untuk melihat jarak Anda ke lokasi absen.'
+            : '${widget.distance!.round()} m dari lokasi absen · '
                   '${widget.inRadius ? 'dalam radius' : 'di luar radius atau akurasi rendah'}');
 
     return Container(
@@ -136,7 +136,7 @@ class _OfficeLocationCardState extends State<OfficeLocationCard> {
                     ),
                     Text(
                       destination == null
-                          ? 'Titik kantor belum tersedia'
+                          ? 'Titik lokasi absen belum tersedia'
                           : 'Radius lokasi ${radius?.round() ?? 0} m',
                       style: const TextStyle(
                         fontSize: 12,

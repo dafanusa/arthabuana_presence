@@ -36,6 +36,9 @@ class AttendanceWebController extends Controller
             'date' => $date, 'rows' => $rows->take(10),
             'totalScheduled' => $rows->count(),
             'totalEmployees' => Employee::where('is_active', true)->count(),
+            'totalInactiveEmployees' => Employee::where('is_active', false)->count(),
+            'employees' => Employee::with(['user', 'department', 'position'])
+                ->orderByDesc('is_active')->orderBy('id')->get(),
             'totalAdmins' => User::whereHas('role', fn ($query) => $query->where('code', 'admin'))->where('is_active', true)->count(),
             'counts' => $rows->countBy('status'),
             'departments' => $rows->groupBy('department')->map(fn ($items) => $items->count()),

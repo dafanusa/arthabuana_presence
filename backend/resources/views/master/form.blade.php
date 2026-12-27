@@ -10,7 +10,7 @@
             <div class="col-12">
                 <label class="form-label" for="maps_url">Link Google Maps</label>
                 <div class="input-group">
-                    <input class="form-control" id="maps_url" name="maps_url" type="url" value="{{ old('maps_url') }}" placeholder="Tempel link Google Maps lokasi kantor">
+                    <input class="form-control" id="maps_url" name="maps_url" type="url" value="{{ old('maps_url') }}" placeholder="Tempel link Google Maps lokasi absen">
                     <button class="btn btn-outline-primary" type="button" id="detect-map-coordinates">Deteksi koordinat</button>
                 </div>
                 <div id="map-coordinate-status" class="form-text">Tempel link pin Google Maps. Latitude dan longitude akan terisi otomatis.</div>
@@ -39,7 +39,7 @@
                     <div class="form-text">Jika otomatis aktif, nilainya akan mengikuti Jam Selesai.</div>
                 </div>
             @elseif ($field === 'department_id' || $field === 'office_location_id')
-                <div class="col-md-6"><label class="form-label" for="{{ $field }}">{{ $label }}</label><select class="form-select" id="{{ $field }}" name="{{ $field }}"><option value="">{{ $field === 'department_id' ? 'Lintas departemen' : 'Semua kantor' }}</option>
+                <div class="col-md-6"><label class="form-label" for="{{ $field }}">{{ $label }}</label><select class="form-select" id="{{ $field }}" name="{{ $field }}"><option value="">{{ $field === 'department_id' ? 'Lintas lokasi kerja' : 'Semua lokasi absen' }}</option>
                     @foreach ($field === 'department_id' ? $departments : $offices as $option)<option value="{{ $option->id }}" @selected(old($field, $row?->$field) == $option->id)>{{ $option->name }}</option>@endforeach</select></div>
             @else
                 @php

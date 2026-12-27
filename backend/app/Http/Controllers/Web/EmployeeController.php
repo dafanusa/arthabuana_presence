@@ -224,7 +224,7 @@ class EmployeeController extends Controller
             throw ValidationException::withMessages(['work_schedule_id' => 'Atur jadwal kerja default terlebih dahulu.']);
         }
         if (! $data['office_location_id'] || ! OfficeLocation::whereKey($data['office_location_id'])->where('is_active', true)->exists()) {
-            throw ValidationException::withMessages(['office_location_id' => 'Atur lokasi kantor default terlebih dahulu.']);
+            throw ValidationException::withMessages(['office_location_id' => 'Atur lokasi absen default terlebih dahulu.']);
         }
 
         return $data;
@@ -235,7 +235,7 @@ class EmployeeController extends Controller
         $position = Position::findOrFail($data['position_id']);
         if ($position->department_id && (int) $position->department_id !== (int) $data['department_id']) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'position_id' => 'Jabatan tidak sesuai dengan departemen.',
+                'position_id' => 'Jabatan tidak sesuai dengan lokasi kerja.',
             ]);
         }
     }

@@ -12,7 +12,7 @@
             <button class="btn btn-sm btn-outline-danger" type="submit" data-formaction="{{ route('employee-registrations.bulk-delete') }}" data-confirm="Riwayat pendaftaran yang dipilih akan dihapus. Pendaftaran pending akan dilewati." data-confirm-title="Hapus riwayat pendaftaran" data-confirm-submit="Ya, hapus" data-confirm-danger="true" data-require-selection="true" data-empty-message="Pilih minimal satu pendaftaran terlebih dahulu.">Hapus yang dipilih</button>
             <small class="text-secondary">Pendaftaran pending harus disetujui atau ditolak terlebih dahulu sebelum dihapus.</small>
         </div>
-    <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th><span class="visually-hidden">Pilih</span></th><th>Pendaftar</th><th>ID Karyawan</th><th>Departemen/Jabatan</th><th>Kontak</th><th>Status</th><th>Waktu</th><th class="text-end">Tindakan</th></tr></thead>
+    <div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th><span class="visually-hidden">Pilih</span></th><th>Pendaftar</th><th>ID Karyawan</th><th>Lokasi Kerja/Jabatan</th><th>Kontak</th><th>Status</th><th>Waktu</th><th class="text-end">Tindakan</th></tr></thead>
         <tbody>@forelse ($requests as $registration)<tr>
             <td><input class="form-check-input registration-checkbox" type="checkbox" name="registration_ids[]" value="{{ $registration->id }}"></td>
             <td><strong>{{ $registration->name }}</strong><small class="d-block text-secondary">{{ $registration->username }}</small></td>

@@ -43,9 +43,9 @@
                 <div class="nav-label">PENGELOLAAN</div>
                 <a href="{{ route('admins.index') }}" @class(['active' => request()->routeIs('admins.*')])><svg class="nav-icon" aria-hidden="true"><use href="#icon-shield"/></svg>Akun Admin</a>
                 @foreach ([
-                    'departments' => ['label' => 'Departemen', 'icon' => 'icon-building'],
+                    'departments' => ['label' => 'Lokasi Kerja', 'icon' => 'icon-building'],
                     'positions' => ['label' => 'Jabatan', 'icon' => 'icon-briefcase'],
-                    'office_locations' => ['label' => 'Lokasi Kantor', 'icon' => 'icon-location'],
+                    'office_locations' => ['label' => 'Lokasi Absen', 'icon' => 'icon-location'],
                     'work_schedules' => ['label' => 'Jadwal Kerja', 'icon' => 'icon-calendar'],
                     'holidays' => ['label' => 'Hari Libur', 'icon' => 'icon-sun'],
                     'leave_types' => ['label' => 'Jenis Izin', 'icon' => 'icon-leave'],

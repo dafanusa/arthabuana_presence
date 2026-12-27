@@ -363,7 +363,7 @@ class HomeScreenState extends State<HomeScreen> {
                                 children: [
                                   _sectionTitle(
                                     'Lokasi kerja',
-                                    'Titik kantor dari penugasan kerja Anda',
+                                    'Titik lokasi absen dari penugasan kerja Anda',
                                   ),
                                   const SizedBox(height: 13),
                                   OfficeLocationCard(
@@ -596,12 +596,12 @@ class HomeScreenState extends State<HomeScreen> {
                   Row(
                     children: [
                       _heroDetail(
-                        'Departemen',
+                        'Lokasi Kerja',
                         profile?['department']?.toString() ?? '—',
                       ),
                       const SizedBox(width: 12),
                       _heroDetail(
-                        'Lokasi kantor',
+                        'Lokasi Absen',
                         office['name']?.toString() ??
                             profile?['office']?.toString() ??
                             '—',
@@ -853,7 +853,7 @@ class HomeScreenState extends State<HomeScreen> {
                   gpsError ??
                       (distance == null
                           ? 'Lokasi belum tersedia'
-                          : '${distance.round()} m dari kantor · radius ${radius?.round() ?? 0} m'
+                          : '${distance.round()} m dari lokasi absen · radius ${radius?.round() ?? 0} m'
                                 '${inRadius ? ' · Dalam radius' : ' · Di luar radius / akurasi rendah'}'),
                   style: TextStyle(
                     fontSize: 12,

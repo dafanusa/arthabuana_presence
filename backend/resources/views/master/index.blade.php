@@ -10,8 +10,8 @@
             <td>{{ $resource === 'holidays' ? $row->holiday_date->format('d/m/Y') : (in_array($resource, ['departments', 'positions', 'leave_types']) ? (($rows->currentPage() - 1) * $rows->perPage() + $loop->iteration) : $row->code) }}</td><td>{{ $row->name }}</td>
             <td>@if ($resource === 'office_locations') {{ $row->radius_m }} m · {{ $row->latitude }}, {{ $row->longitude }}
                 @elseif ($resource === 'work_schedules') {{ substr($row->starts_at, 0, 5) }}–{{ substr($row->ends_at, 0, 5) }}{{ $row->end_day_offset ? ' (+1 hari)' : '' }}<small class="d-block text-secondary">Masuk {{ substr($row->check_in_opens_at, 0, 5) }}–{{ substr($row->check_in_closes_at, 0, 5) }} · Pulang {{ substr($row->check_out_opens_at, 0, 5) }}–{{ $row->checkout_follows_end ? substr($row->ends_at, 0, 5) : substr($row->check_out_closes_at, 0, 5) }}{{ $row->checkout_follows_end ? ' (otomatis)' : '' }}</small><small class="d-block text-secondary">{{ $row->officeLocations->pluck('name')->join(', ') ?: 'Lokasi mengikuti penugasan karyawan' }}</small>
-                @elseif ($resource === 'positions') {{ $row->department?->name ?? 'Lintas departemen' }}
-                @elseif ($resource === 'holidays') {{ $row->officeLocation?->name ?? 'Semua kantor' }}
+                @elseif ($resource === 'positions') {{ $row->department?->name ?? 'Lintas lokasi kerja' }}
+                @elseif ($resource === 'holidays') {{ $row->officeLocation?->name ?? 'Semua lokasi absen' }}
                 @elseif ($resource === 'leave_types') {{ $row->requires_attachment ? 'Wajib lampiran' : 'Lampiran opsional' }}
                 @else — @endif</td>
             <td><span class="status {{ $resource === 'holidays' ? 'status-leave' : ($row->is_active ? 'status-present' : 'status-scheduled') }}">{{ $resource === 'holidays' ? 'Terjadwal' : ($row->is_active ? 'Aktif' : 'Nonaktif') }}</span></td>

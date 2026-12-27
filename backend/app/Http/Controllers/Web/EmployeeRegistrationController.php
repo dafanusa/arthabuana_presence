@@ -127,7 +127,7 @@ class EmployeeRegistrationController extends Controller
         $department = Department::whereKey($registration->department_id)->where('is_active', true)->first();
         $position = Position::whereKey($registration->position_id)->where('is_active', true)->first();
         if (! $department || ! $position || ($position->department_id && (int) $position->department_id !== (int) $department->id)) {
-            throw ValidationException::withMessages(['registration' => 'Departemen atau jabatan yang dipilih sudah tidak aktif.']);
+            throw ValidationException::withMessages(['registration' => 'Lokasi kerja atau jabatan yang dipilih sudah tidak aktif.']);
         }
 
         $user = DB::transaction(function () use ($registration, $data) {
@@ -207,7 +207,7 @@ class EmployeeRegistrationController extends Controller
             throw ValidationException::withMessages(['work_schedule_id' => 'Atur jadwal kerja default terlebih dahulu.']);
         }
         if (! $data['office_location_id'] || ! OfficeLocation::whereKey($data['office_location_id'])->where('is_active', true)->exists()) {
-            throw ValidationException::withMessages(['office_location_id' => 'Atur lokasi kantor default terlebih dahulu.']);
+            throw ValidationException::withMessages(['office_location_id' => 'Atur lokasi absen default terlebih dahulu.']);
         }
         return $data;
     }

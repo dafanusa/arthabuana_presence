@@ -80,7 +80,7 @@ class AttendanceCorrectionController extends Controller
             $office = $workSchedule->officeLocations()->first();
         }
         if (! $office) {
-            throw ValidationException::withMessages(['decision' => 'Lokasi kantor karyawan belum tersedia.']);
+            throw ValidationException::withMessages(['decision' => 'Lokasi absen karyawan belum tersedia.']);
         }
         $checkIn = $item->requested_check_in_at ?: $record?->check_in_at;
         $checkOut = $item->requested_check_out_at ?: $record?->check_out_at;

@@ -329,9 +329,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 _row('ID karyawan', profile?['employee_code']),
                 _row('Username', profile?['username']),
-                _row('Departemen', profile?['department']),
+                _row('Lokasi Kerja', profile?['department']),
                 _row('Jabatan', profile?['position']),
-                _row('Lokasi kantor', profile?['office']),
+                _row('Lokasi Absen', profile?['office']),
                 _row('Email', profile?['email']),
                 _row('Nomor telepon', profile?['phone']),
               ],

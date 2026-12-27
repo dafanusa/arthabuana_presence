@@ -24,11 +24,11 @@ use Illuminate\Support\Str;
 class MasterDataController extends Controller
 {
     private const RESOURCES = [
-        'departments' => ['model' => Department::class, 'title' => 'Departemen',
+        'departments' => ['model' => Department::class, 'title' => 'Lokasi Kerja',
             'fields' => ['name' => 'Nama', 'is_active' => 'Aktif']],
         'positions' => ['model' => Position::class, 'title' => 'Jabatan',
-            'fields' => ['name' => 'Nama', 'department_id' => 'Departemen', 'is_active' => 'Aktif']],
-        'office_locations' => ['model' => OfficeLocation::class, 'title' => 'Lokasi Kantor',
+            'fields' => ['name' => 'Nama', 'department_id' => 'Lokasi Kerja', 'is_active' => 'Aktif']],
+        'office_locations' => ['model' => OfficeLocation::class, 'title' => 'Lokasi Absen',
             'fields' => ['code' => 'Kode', 'name' => 'Nama', 'address' => 'Alamat',
                 'latitude' => 'Latitude', 'longitude' => 'Longitude', 'radius_m' => 'Radius (m)',
                 'max_accuracy_m' => 'Akurasi Maks. (m)', 'is_active' => 'Aktif']],
@@ -40,11 +40,11 @@ class MasterDataController extends Controller
                 'check_out_open_day_offset' => 'Offset Buka Pulang', 'check_out_closes_at' => 'Pulang Ditutup',
                 'check_out_close_day_offset' => 'Offset Tutup Pulang',
                 'late_tolerance_minutes' => 'Toleransi Terlambat (menit)', 'work_days' => 'Hari Kerja',
-                'office_location_ids' => 'Lokasi Absensi', 'is_active' => 'Aktif']],
+                'office_location_ids' => 'Lokasi Absen', 'is_active' => 'Aktif']],
         'leave_types' => ['model' => LeaveType::class, 'title' => 'Jenis Izin',
             'fields' => ['name' => 'Nama', 'requires_attachment' => 'Wajib Lampiran', 'is_active' => 'Aktif']],
         'holidays' => ['model' => Holiday::class, 'title' => 'Hari Libur',
-            'fields' => ['holiday_date' => 'Tanggal', 'name' => 'Nama', 'office_location_id' => 'Lokasi (opsional)']],
+            'fields' => ['holiday_date' => 'Tanggal', 'name' => 'Nama', 'office_location_id' => 'Lokasi Absen (opsional)']],
     ];
 
     public function index(string $resource): View

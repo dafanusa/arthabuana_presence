@@ -151,8 +151,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   DropdownButtonFormField<int>(
                     initialValue: departmentId,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Departemen', prefixIcon: Icon(Icons.business_outlined)),
-                    hint: const Text('Pilih departemen'),
+                    decoration: const InputDecoration(labelText: 'Lokasi Kerja', prefixIcon: Icon(Icons.business_outlined)),
+                    hint: const Text('Pilih lokasi kerja'),
                     items: departments.map((item) => DropdownMenuItem<int>(
                       value: int.tryParse(item['id'].toString()),
                       child: Text(item['name']?.toString() ?? ''),
@@ -161,14 +161,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       departmentId = value;
                       positionId = null;
                     }),
-                    validator: (value) => value == null ? 'Departemen wajib dipilih.' : null,
+                    validator: (value) => value == null ? 'Lokasi kerja wajib dipilih.' : null,
                   ),
                   const SizedBox(height: 13),
                   DropdownButtonFormField<int>(
                     initialValue: positionId,
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Jabatan', prefixIcon: Icon(Icons.work_outline)),
-                    hint: Text(departmentId == null ? 'Pilih departemen dahulu' : 'Pilih jabatan'),
+                    hint: Text(departmentId == null ? 'Pilih lokasi kerja dahulu' : 'Pilih jabatan'),
                     items: availablePositions.map((item) => DropdownMenuItem<int>(
                       value: int.tryParse(item['id'].toString()),
                       child: Text(item['name']?.toString() ?? ''),
@@ -178,7 +178,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   if (loadingOptions) ...[
                     const SizedBox(height: 8),
-                    const Text('Memuat departemen dan jabatan...', style: TextStyle(color: AbpTheme.secondary, fontSize: 12)),
+                    const Text('Memuat lokasi kerja dan jabatan...', style: TextStyle(color: AbpTheme.secondary, fontSize: 12)),
                   ],
                   if (optionsError != null) ...[
                     const SizedBox(height: 8),

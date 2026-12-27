@@ -77,7 +77,7 @@ class AttendanceReportService
                     'check_in_at' => $attendance?->check_in_at?->format('H:i'),
                     'check_out_at' => $attendance?->check_out_at?->format('H:i'),
                     'late_minutes' => $attendance?->late_minutes ?? 0,
-                    'leave_type' => $leave?->leaveType?->name,
+                    'leave_type' => $leave?->leaveType?->name, 'leave_type_code' => $leave?->leaveType?->code,
                 ]);
             }
         }
@@ -97,7 +97,7 @@ class AttendanceReportService
                         'status' => $attendance->is_late ? 'late' : 'present',
                         'check_in_at' => $attendance->check_in_at?->format('H:i'),
                         'check_out_at' => $attendance->check_out_at?->format('H:i'),
-                        'late_minutes' => $attendance->late_minutes ?? 0, 'leave_type' => null,
+                        'late_minutes' => $attendance->late_minutes ?? 0, 'leave_type' => null, 'leave_type_code' => null,
                     ]);
                 });
         }
