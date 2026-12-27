@@ -30,7 +30,9 @@
     <div class="table-responsive"><table class="table table-hover align-middle">
         <thead><tr><th>Nama</th><th>ID Karyawan</th><th>Lokasi Kerja</th><th>Jabatan</th><th>Status</th></tr></thead>
         <tbody>@forelse ($employees as $employee)
-            @php($employeeName = $employee->user?->name ?: 'Karyawan sudah dihapus')
+            @php
+                $employeeName = $employee->user?->name ?: 'Karyawan sudah dihapus';
+            @endphp
             <tr><td><span class="table-person"><span class="person-avatar">{{ mb_strtoupper(mb_substr($employeeName, 0, 1)) }}</span><strong>{{ $employeeName }}</strong></span></td><td>{{ $employee->employee_code ?: '-' }}</td><td>{{ $employee->department?->name ?: 'Data tidak tersedia' }}</td><td>{{ $employee->position?->name ?: 'Data tidak tersedia' }}</td><td><span class="status {{ $employee->is_active ? 'status-present' : 'status-scheduled' }}">{{ $employee->is_active ? 'Aktif' : 'Nonaktif' }}</span></td></tr>
         @empty <tr><td colspan="5" class="text-center text-secondary py-4">Belum ada data karyawan.</td></tr>@endforelse</tbody>
     </table></div>
@@ -93,7 +95,7 @@
 </section>
 </div>
 
-@if (auth()->user()->role->code === 'super_admin')
+@if (auth()->user()->role?->code === 'super_admin')
 <section class="content-section">
     <div class="section-heading"><h2>Rekap {{ $date->translatedFormat('F Y') }}</h2><a href="{{ route('reports.index', ['period' => 'monthly', 'date' => $date->toDateString()]) }}">Laporan lengkap</a></div>
     <div class="monthly-counters">
