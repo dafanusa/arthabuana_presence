@@ -6,7 +6,7 @@
     <title>@yield('title') · Artha Buana Presence</title>
     <link rel="stylesheet" href="{{ asset('vendor/bootstrap/bootstrap.min.css') }}">
     <link rel="stylesheet" href="{{ asset('css/abp.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/abp-detail.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/abp-detail.css') }}?v=20261227-2">
 </head>
 <body>
 <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
