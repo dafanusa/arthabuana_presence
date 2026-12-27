@@ -152,7 +152,10 @@ class ReportController extends Controller
         $sheet->getStyle("A1:{$lastLetter}{$lastDataRow}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
         $sheet->getStyle("A1:{$lastLetter}3")->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
         $sheet->getStyle("A1:{$lastLetter}1")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FFFFFF');
-        $sheet->getStyle("A1:{$lastLetter}1")->getFont()->getColor()->setRGB('172b4d')->setBold(true)->setSize(14);
+        $font = $sheet->getStyle("A1:{$lastLetter}1")->getFont();
+        $font->getColor()->setRGB('172b4d');
+        $font->setBold(true);
+        $font->setSize(14);
         $sheet->getStyle("A2:{$lastDayLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('08A9E6');
         $sheet->getStyle("{$firstTotalLetter}2:{$lastLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('082C69');
         $sheet->getStyle("A1:{$lastLetter}{$lastDataRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('777777');
