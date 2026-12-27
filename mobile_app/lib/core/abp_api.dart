@@ -255,8 +255,12 @@ class AbpApi {
 
   static String errorMessage(Object error) {
     if (error is DioException) {
-      if (error.response?.statusCode == 409) {
+      final statusCode = error.response?.statusCode;
+      if (statusCode == 409) {
         return 'Akun ini sudah terdaftar di perangkat lain. Hubungi admin untuk mengganti perangkat login.';
+      }
+      if (statusCode == 500) {
+        return 'Server sedang mengalami gangguan. Coba lagi beberapa saat; jika tetap muncul, hubungi admin.';
       }
       final data = error.response?.data;
       if (data is Map) {
@@ -270,9 +274,6 @@ class AbpApi {
       if (error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.connectionError) {
         return 'Server belum dapat dihubungi. Periksa alamat API dan jaringan.';
-      }
-      if (error.response?.statusCode == 500) {
-        return 'Server sedang mengalami gangguan. Coba lagi beberapa saat; jika tetap muncul, hubungi admin.';
       }
     }
     return error.toString();

@@ -34,7 +34,15 @@ class AuthController extends Controller
         $device = EmployeeDevice::where('user_id', $user->id)->first();
         if ($device && $device->device_id !== $data['device_id']) {
             return response()->json([
-                'message' => 'Perangkat ini belum terdaftar untuk akun Anda. Hubungi admin untuk mengganti perangkat.',
+                'message' => 'Akun ini sudah terdaftar di perangkat lain. Hubungi admin untuk mereset perangkat login.',
+            ], 409);
+        }
+        $deviceUsedByAnotherAccount = EmployeeDevice::where('device_id', $data['device_id'])
+            ->where('user_id', '!=', $user->id)
+            ->exists();
+        if ($deviceUsedByAnotherAccount) {
+            return response()->json([
+                'message' => 'Perangkat ini sudah terdaftar untuk akun karyawan lain. Hubungi admin untuk mengatur ulang perangkat login.',
             ], 409);
         }
         if (! $device) {
