@@ -140,7 +140,21 @@ class ReportController extends Controller
                 $code = $row ? $this->attendanceCode($row) : '';
                 if ($code !== '') {
                     $sheet->setCellValue("{$column}{$excelRow}", $code);
-                    $counts[$code]++;
+                    $counts[$code === 'HL' ? 'H' : $code]++;
+                    $color = match ($code) {
+                        'S' => 'FFF200',
+                        'I' => 'A9D5F2',
+                        'A' => 'F21B1B',
+                        'C' => 'B9D99B',
+                        'HL' => 'F4B183',
+                        default => null,
+                    };
+                    if ($color !== null) {
+                        $sheet->getStyle("{$column}{$excelRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($color);
+                        if ($code === 'A') {
+                            $sheet->getStyle("{$column}{$excelRow}")->getFont()->getColor()->setRGB('FFFFFF');
+                        }
+                    }
                 }
             }
             foreach (array_keys($counts) as $countIndex => $code) {
@@ -156,7 +170,9 @@ class ReportController extends Controller
         $font->getColor()->setRGB('172b4d');
         $font->setBold(true);
         $font->setSize(14);
-        $sheet->getStyle("A2:{$lastDayLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('08A9E6');
+        $sheet->getStyle("A2:{$lastDayLetter}2")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('08A9E6');
+        $sheet->getStyle("A3:B3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('08A9E6');
+        $sheet->getStyle("{$firstDayLetter}3:{$lastDayLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9EAD3');
         $sheet->getStyle("{$firstTotalLetter}2:{$lastLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('082C69');
         $sheet->getStyle("A1:{$lastLetter}{$lastDataRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('777777');
         $sheet->getStyle("A1:{$lastLetter}3")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -174,7 +190,9 @@ class ReportController extends Controller
         }
         foreach (['H' => '164F9C', 'S' => 'FFF200', 'I' => 'A9D5F2', 'A' => 'F21B1B', 'C' => 'B9D99B'] as $code => $color) {
             $column = Coordinate::stringFromColumnIndex($firstTotalColumn + array_search($code, ['H', 'S', 'I', 'A', 'C'], true));
-            $sheet->getStyle("{$column}3:{$column}{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($color);
+            $sheet->getStyle("{$column}4:{$column}{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(match ($code) {
+                'H' => 'FFFFFF', 'S' => 'FFF2CC', 'I' => 'BDD7EE', 'A' => 'E6B8E8', 'C' => 'C6E0B4',
+            });
         }
         $sheet->freezePane('C4');
         $sheet->setAutoFilter("A3:{$lastLetter}{$lastDataRow}");
@@ -183,7 +201,8 @@ class ReportController extends Controller
     private function attendanceCode(array $row): string
     {
         return match ($row['status']) {
-            'present', 'late' => 'H',
+            'present' => 'H',
+            'late' => 'HL',
             'absent' => 'A',
             'leave' => $this->leaveCode($row),
             default => '',
