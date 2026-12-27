@@ -172,7 +172,8 @@ class ReportController extends Controller
         $font->setSize(14);
         $sheet->getStyle("A2:{$lastDayLetter}2")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('08A9E6');
         $sheet->getStyle("A3:B3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('08A9E6');
-        $sheet->getStyle("{$firstDayLetter}3:{$lastDayLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9EAD3');
+        $sheet->getStyle("{$firstDayLetter}3:{$lastDayLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('59636E');
+        $sheet->getStyle("{$firstDayLetter}3:{$lastDayLetter}3")->getFont()->getColor()->setRGB('FFFFFF');
         $sheet->getStyle("{$firstTotalLetter}2:{$lastLetter}3")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('082C69');
         $sheet->getStyle("A1:{$lastLetter}{$lastDataRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('777777');
         $sheet->getStyle("A1:{$lastLetter}3")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
@@ -195,7 +196,6 @@ class ReportController extends Controller
             });
         }
         $sheet->freezePane('C4');
-        $sheet->setAutoFilter("A3:{$lastLetter}{$lastDataRow}");
     }
 
     private function attendanceCode(array $row): string
