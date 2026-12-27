@@ -272,7 +272,7 @@ class _LoginScreenState extends State<_LoginScreen> {
 
   Future<void> openForgotPassword() async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => ForgotPasswordScreen(api: widget.app.api)),
+      MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
     );
   }
 

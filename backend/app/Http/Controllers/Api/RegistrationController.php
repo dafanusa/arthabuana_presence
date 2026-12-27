@@ -35,7 +35,7 @@ class RegistrationController extends Controller
             'email' => ['required', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:32'],
             'device_token' => ['nullable', 'string', 'max:512'],
-            'password' => ['required', 'confirmed', Password::min(12)],
+            'password' => ['required', 'confirmed', Password::min(6)],
         ]);
 
         $username = Str::lower(trim($data['username']));

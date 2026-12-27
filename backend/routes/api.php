@@ -5,19 +5,15 @@ use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\LeaveController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\RegistrationController;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 Route::post('/register', [RegistrationController::class, 'store'])->middleware('throttle:3,10');
 Route::get('/register/options', [RegistrationController::class, 'options'])->middleware('throttle:30,1');
 Route::post('/forgot-password', function (\Illuminate\Http\Request $request) {
-    $request->validate(['email' => ['required', 'email']]);
-    Password::sendResetLink(['email' => strtolower(trim($request->email))]);
-
     return response()->json([
-        'message' => 'Jika email terdaftar dan akun sudah disetujui, tautan reset password akan dikirim.',
-    ]);
+        'message' => 'Silakan hubungi admin untuk mengganti password akun karyawan.',
+    ], 403);
 })->middleware('throttle:3,10');
 
 Route::middleware(['auth:sanctum', 'role:employee'])->group(function () {

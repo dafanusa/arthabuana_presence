@@ -1,6 +1,10 @@
+import 'dart:math';
+
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:flutter/services.dart';
 import 'push_notification_service.dart';
 
 class AbpApi {
@@ -40,6 +44,7 @@ class AbpApi {
 
   late final Dio _dio;
   final FlutterSecureStorage _storage;
+  final LocalAuthentication _localAuth = LocalAuthentication();
   String? _token;
   void Function()? onUnauthorized;
 
@@ -55,6 +60,11 @@ class AbpApi {
     if (_token == null) return false;
     try {
       await get('/me');
+      if (await _storage.read(key: 'abp_biometric_registered') != '1' ||
+          !await _authenticateBiometric('Verifikasi untuk membuka MyABP')) {
+        await clearLocalToken();
+        return false;
+      }
       // Re-register on every app start so existing sessions also receive push
       // notifications after Firebase is configured or a token is refreshed.
       await registerDeviceToken();
@@ -66,14 +76,74 @@ class AbpApi {
   }
 
   Future<void> login(String username, String password) async {
+    final deviceId = await _deviceId();
     final data = await post('/login', {
       'username': username.trim(),
       'password': password,
       'device_name': 'MyABP Android',
+      'device_id': deviceId,
     });
     _token = data['token'] as String;
     await _storage.write(key: 'abp_token', value: _token);
-    await registerDeviceToken();
+    try {
+      await _ensureBiometricEnrollment();
+      await registerDeviceToken();
+    } catch (_) {
+      try {
+        await post('/logout', {});
+      } catch (_) {}
+      await clearLocalToken();
+      rethrow;
+    }
+  }
+
+  Future<String> _deviceId() async {
+    final existing = await _storage.read(key: 'abp_device_id');
+    if (existing != null && existing.isNotEmpty) return existing;
+    const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final random = Random.secure();
+    final generated = List.generate(48, (_) => alphabet[random.nextInt(alphabet.length)]).join();
+    await _storage.write(key: 'abp_device_id', value: generated);
+    return generated;
+  }
+
+  Future<void> _ensureBiometricEnrollment() async {
+    final registered = await _storage.read(key: 'abp_biometric_registered') == '1';
+    final verified = await _authenticateBiometric(
+      registered
+          ? 'Verifikasi sidik jari untuk masuk ke MyABP'
+          : 'Daftarkan sidik jari untuk keamanan absensi',
+    );
+    if (!verified) throw Exception('Verifikasi sidik jari dibatalkan.');
+    if (!registered) {
+      await _storage.write(key: 'abp_biometric_registered', value: '1');
+    }
+  }
+
+  Future<bool> _authenticateBiometric(String reason) async {
+    try {
+      if (!await _localAuth.isDeviceSupported()) {
+        throw Exception('Perangkat ini tidak mendukung sidik jari atau biometrik.');
+      }
+      return await _localAuth.authenticate(
+        localizedReason: reason,
+        options: const AuthenticationOptions(
+          biometricOnly: true,
+          stickyAuth: true,
+          useErrorDialogs: true,
+          sensitiveTransaction: true,
+        ),
+      );
+    } on PlatformException catch (error) {
+      throw Exception(error.message ?? 'Verifikasi sidik jari gagal.');
+    }
+  }
+
+  Future<bool> verifyBiometricForAttendance() async {
+    if (await _storage.read(key: 'abp_biometric_registered') != '1') {
+      throw Exception('Sidik jari belum didaftarkan. Silakan keluar lalu login kembali.');
+    }
+    return _authenticateBiometric('Verifikasi sebelum mencatat absensi');
   }
 
   Future<String?> pushToken() => PushNotificationService.token();

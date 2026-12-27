@@ -113,6 +113,11 @@ class HomeScreenState extends State<HomeScreen> {
     }
     setState(() => busy = true);
     try {
+      final biometricVerified = await widget.api.verifyBiometricForAttendance();
+      if (!biometricVerified) {
+        if (mounted) showAbpFeedback(context, 'Verifikasi sidik jari dibatalkan.', success: false);
+        return;
+      }
       final result = await widget.api.post(
         '/attendance/$kind',
         AbpLocation.payload(position!),

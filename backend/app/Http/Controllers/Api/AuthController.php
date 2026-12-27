@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\EmployeeDevice;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ class AuthController extends Controller
             'username' => ['required', 'string', 'max:64'],
             'password' => ['required', 'string'],
             'device_name' => ['required', 'string', 'max:100'],
+            'device_id' => ['required', 'string', 'max:128'],
         ]);
 
         $user = User::with(['role', 'employee'])
@@ -27,6 +29,24 @@ class AuthController extends Controller
         if (! $user || ! $user->is_active || $user->role?->code !== 'employee'
             || ! $user->employee?->is_active || ! Hash::check($data['password'], $user->password)) {
             return response()->json(['message' => 'Username atau password tidak sesuai.'], 401);
+        }
+
+        $device = EmployeeDevice::where('user_id', $user->id)->first();
+        if ($device && $device->device_id !== $data['device_id']) {
+            return response()->json([
+                'message' => 'Perangkat ini belum terdaftar untuk akun Anda. Hubungi admin untuk mengganti perangkat.',
+            ], 409);
+        }
+        if (! $device) {
+            EmployeeDevice::create([
+                'user_id' => $user->id,
+                'device_id' => $data['device_id'],
+                'device_name' => $data['device_name'],
+                'biometric_type' => 'device-biometric',
+                'last_seen_at' => now(),
+            ]);
+        } else {
+            $device->update(['device_name' => $data['device_name'], 'last_seen_at' => now()]);
         }
 
         $token = $user->createToken($data['device_name'], ['employee'], now()->addDays(30));

@@ -224,7 +224,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     autofillHints: const [AutofillHints.newPassword],
                     decoration: InputDecoration(
                       labelText: 'Password',
-                      helperText: 'Minimal 12 karakter',
+                      helperText: 'Minimal 6 karakter',
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
                         tooltip: obscurePassword ? 'Tampilkan password' : 'Sembunyikan password',
@@ -232,7 +232,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         icon: Icon(obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                       ),
                     ),
-                    validator: (value) => value == null || value.length < 12 ? 'Password minimal 12 karakter.' : null,
+                    validator: (value) => value == null || value.length < 6 ? 'Password minimal 6 karakter.' : null,
                   ),
                   const SizedBox(height: 13),
                   TextFormField(

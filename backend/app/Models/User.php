@@ -70,4 +70,9 @@ class User extends Authenticatable implements CanResetPasswordContract
     {
         return $this->hasMany(UserDeviceToken::class);
     }
+
+    public function employeeDevice(): HasOne
+    {
+        return $this->hasOne(EmployeeDevice::class);
+    }
 }

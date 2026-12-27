@@ -214,8 +214,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           actions: [
             TextButton(onPressed: dialogBusy ? null : () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
             FilledButton(onPressed: dialogBusy ? null : () async {
-              if (current.text.isEmpty || next.text.length < 12 || next.text != confirmation.text) {
-                setDialogState(() => error = 'Pastikan password lengkap, minimal 12 karakter, dan konfirmasi sama.');
+              if (current.text.isEmpty || next.text.length < 6 || next.text != confirmation.text) {
+                setDialogState(() => error = 'Pastikan password lengkap, minimal 6 karakter, dan konfirmasi sama.');
                 return;
               }
               setDialogState(() => dialogBusy = true);

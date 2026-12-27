@@ -23,7 +23,14 @@ class PasswordResetController extends Controller
     public function sendResetLink(Request $request): RedirectResponse
     {
         $request->validate(['email' => ['required', 'email']]);
-        $status = Password::sendResetLink(['email' => strtolower(trim($request->email))]);
+        $email = strtolower(trim($request->email));
+        $account = User::with('role')->where('email', $email)->first();
+
+        if ($account?->role?->code === 'employee') {
+            return back()->withErrors(['email' => 'Password karyawan hanya dapat direset oleh admin.']);
+        }
+
+        Password::sendResetLink(['email' => $email]);
 
         return back()->with('status', 'Jika email terdaftar, tautan untuk mengatur ulang password telah dikirim.');
     }
@@ -33,11 +40,19 @@ class PasswordResetController extends Controller
         return view('auth.reset-password', [
             'token' => $token,
             'email' => $request->email,
+            'minimumLength' => 12,
         ]);
     }
 
     public function reset(Request $request): RedirectResponse
     {
+        $email = strtolower(trim((string) $request->input('email')));
+        $account = User::with('role')->where('email', $email)->first();
+
+        if ($account?->role?->code === 'employee') {
+            return back()->withErrors(['email' => 'Password karyawan hanya dapat direset oleh admin.']);
+        }
+
         $data = $request->validate([
             'token' => ['required'],
             'email' => ['required', 'email'],

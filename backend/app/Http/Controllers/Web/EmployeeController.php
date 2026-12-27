@@ -139,6 +139,21 @@ class EmployeeController extends Controller
         return redirect()->route('employees.index')->with('success', 'Data karyawan dihapus.');
     }
 
+    public function resetPassword(Request $request, Employee $employee): RedirectResponse
+    {
+        $data = $request->validate([
+            'password' => ['required', 'confirmed', Password::min(6)],
+        ]);
+
+        abort_unless($employee->user, 404, 'Akun karyawan tidak ditemukan.');
+        $employee->user->update(['password' => $data['password']]);
+        $employee->user->tokens()->delete();
+        $employee->user->employeeDevice?->delete();
+        AuditService::record('employee.password.reset', $employee);
+
+        return back()->with('success', 'Password karyawan berhasil direset. Karyawan harus login kembali.');
+    }
+
     public function assign(Request $request, Employee $employee): RedirectResponse
     {
         $data = $request->validate([
@@ -187,7 +202,7 @@ class EmployeeController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'regex:/^[a-zA-Z0-9._-]{3,64}$/', Rule::unique('users')->ignore($employee?->user_id)],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($employee?->user_id)],
-            'password' => [$employee ? 'nullable' : 'required', 'confirmed', Password::min(12)],
+            'password' => [$employee ? 'nullable' : 'required', 'confirmed', Password::min(6)],
             'employee_code' => ['required', 'max:32', Rule::unique('employees')->ignore($employee?->id)],
             'department_id' => ['required', Rule::exists('departments', 'id')->where('is_active', true)],
             'position_id' => ['required', Rule::exists('positions', 'id')->where('is_active', true)],
