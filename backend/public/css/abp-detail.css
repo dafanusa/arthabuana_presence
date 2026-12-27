@@ -190,7 +190,18 @@ body {
 .dashboard-hero .form-control { border: 0; }
 .dashboard-hero .btn { padding: 9px 13px; }
 
-.summary-strip { gap: 12px; }
+.summary-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+@media (max-width: 1200px) {
+    .summary-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 650px) {
+    .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
 .summary-strip > div {
     min-height: 147px;
     padding: 18px;
