@@ -77,10 +77,11 @@ class AbpApi {
 
   Future<void> login(String username, String password) async {
     final deviceId = await _deviceId();
+    final deviceName = await _deviceName();
     final data = await post('/login', {
       'username': username.trim(),
       'password': password,
-      'device_name': 'MyABP Android',
+      'device_name': deviceName,
       'device_id': deviceId,
     });
     _token = data['token'] as String;
@@ -95,6 +96,15 @@ class AbpApi {
       await clearLocalToken();
       rethrow;
     }
+  }
+
+  Future<String> _deviceName() async {
+    try {
+      final name = await const MethodChannel('abp_mobile/maps')
+          .invokeMethod<String>('deviceInfo');
+      if (name != null && name.trim().isNotEmpty) return name.trim();
+    } on PlatformException catch (_) {}
+    return 'Android';
   }
 
   Future<String> _deviceId() async {
@@ -245,6 +255,9 @@ class AbpApi {
 
   static String errorMessage(Object error) {
     if (error is DioException) {
+      if (error.response?.statusCode == 409) {
+        return 'Akun ini sudah terdaftar di perangkat lain. Hubungi admin untuk mengganti perangkat login.';
+      }
       final data = error.response?.data;
       if (data is Map) {
         final errors = data['errors'];
@@ -257,6 +270,9 @@ class AbpApi {
       if (error.type == DioExceptionType.connectionTimeout ||
           error.type == DioExceptionType.connectionError) {
         return 'Server belum dapat dihubungi. Periksa alamat API dan jaringan.';
+      }
+      if (error.response?.statusCode == 500) {
+        return 'Server sedang mengalami gangguan. Coba lagi beberapa saat; jika tetap muncul, hubungi admin.';
       }
     }
     return error.toString();

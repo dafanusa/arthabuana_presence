@@ -47,7 +47,7 @@ class EmployeeController extends Controller
     public function show(Employee $employee): View
     {
         return view('employees.show', ['employee' => $employee->load([
-            'user', 'department', 'position', 'schedules.workSchedule.officeLocations', 'schedules.officeLocation',
+            'user.employeeDevice', 'department', 'position', 'schedules.workSchedule.officeLocations', 'schedules.officeLocation',
         ]), 'schedules' => WorkSchedule::where('is_active', true)->orderBy('name')->get(),
             'offices' => OfficeLocation::where('is_active', true)->orderBy('name')->get()]);
     }
@@ -152,6 +152,16 @@ class EmployeeController extends Controller
         AuditService::record('employee.password.reset', $employee);
 
         return back()->with('success', 'Password karyawan berhasil direset. Karyawan harus login kembali.');
+    }
+
+    public function resetDevice(Employee $employee): RedirectResponse
+    {
+        abort_unless($employee->user, 404, 'Akun karyawan tidak ditemukan.');
+        $employee->user->tokens()->delete();
+        $employee->user->employeeDevice?->delete();
+        AuditService::record('employee.device.reset', $employee);
+
+        return back()->with('success', 'Perangkat login berhasil direset. Karyawan dapat login dari perangkat baru.');
     }
 
     public function assign(Request $request, Employee $employee): RedirectResponse
