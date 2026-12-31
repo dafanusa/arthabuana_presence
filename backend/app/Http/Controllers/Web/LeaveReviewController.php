@@ -23,8 +23,17 @@ class LeaveReviewController extends Controller
         $data = $request->validate(['status' => ['nullable', 'in:pending,approved,rejected,cancelled']]);
         return view('leaves.index', ['requests' => LeaveRequest::with(['employee.user', 'leaveType', 'reviewer'])
             ->when($data['status'] ?? null, fn ($query) => $query->where('status', $data['status']))
-            ->latest()->paginate(20)->withQueryString(),
-            'leaveTypes' => LeaveType::where('is_active', true)->orderBy('name')->get(['id', 'name', 'requires_attachment'])]);
+            ->latest()->paginate(20)->withQueryString()]);
+    }
+
+    public function edit(LeaveRequest $leaveRequest): View
+    {
+        abort_unless(in_array($leaveRequest->status, ['pending', 'approved'], true), 404);
+
+        return view('leaves.edit', [
+            'leave' => $leaveRequest->load(['employee.user', 'leaveType', 'reviewer']),
+            'leaveTypes' => LeaveType::where('is_active', true)->orderBy('name')->get(['id', 'name', 'requires_attachment']),
+        ]);
     }
 
     public function review(Request $request, LeaveRequest $leaveRequest): RedirectResponse
@@ -106,7 +115,7 @@ class LeaveReviewController extends Controller
             $this->notifyEmployee($leave, 'Pengajuan izin diperbarui', 'Rincian pengajuan izin Anda telah diperbarui oleh admin.');
         });
 
-        return back()->with('success', 'Pengajuan izin berhasil diperbarui.');
+        return redirect()->route('leaves.index')->with('success', 'Pengajuan izin berhasil diperbarui.');
     }
 
     public function cancel(Request $request, LeaveRequest $leaveRequest): RedirectResponse

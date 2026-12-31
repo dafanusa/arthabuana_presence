@@ -88,11 +88,15 @@ class LeaveWorkflowTest extends TestCase
         Auth::forgetGuards();
         $this->withHeader('Authorization', '')->actingAs($admin)
             ->post("/leaves/{$leaveId}/review", ['decision' => 'approved'])->assertRedirect();
+        $this->get("/leaves/{$leaveId}/edit")->assertOk()
+            ->assertSee('Edit Pengajuan Izin')->assertSee('1 hari');
+        $this->get('/leaves')->assertOk()->assertSee("/leaves/{$leaveId}/edit")
+            ->assertDontSee("editLeave{$leaveId}");
         $this->put("/leaves/{$leaveId}", [
             'leave_type_id' => $type->id,
             'starts_on' => '2026-12-24', 'ends_on' => '2026-12-24',
             'reason' => 'Keperluan keluarga yang diperbarui.',
-        ])->assertRedirect();
+        ])->assertRedirect('/leaves');
         $this->assertDatabaseHas('leave_requests', [
             'id' => $leaveId, 'status' => 'approved',
             'reason' => 'Keperluan keluarga yang diperbarui.',

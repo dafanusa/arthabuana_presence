@@ -860,14 +860,6 @@ class HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        if (position != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 7, left: 3),
-            child: Text(
-              'Akurasi GPS ${position!.accuracy.round()} m',
-              style: const TextStyle(fontSize: 11, color: AbpTheme.secondary),
-            ),
-          ),
         const SizedBox(height: 17),
         ElevatedButton.icon(
           onPressed: !busy && inRadius && today['can_check_in'] == true

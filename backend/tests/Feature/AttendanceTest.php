@@ -59,11 +59,13 @@ class AttendanceTest extends TestCase
         $this->assertStringNotContainsString('radius_m', json_encode($dashboard->json()));
         $this->assertStringNotContainsString('max_accuracy_m', json_encode($dashboard->json()));
         $this->postJson('/api/attendance/location-eligibility', $this->position(0, 0))
-            ->assertOk()->assertJsonPath('within_area', true);
+            ->assertOk()->assertJsonPath('within_area', true)
+            ->assertJsonPath('message', 'Di dalam area absensi.');
         $this->postJson('/api/attendance/location-eligibility', $this->position(0.01, 0.01))
             ->assertOk()->assertJsonPath('within_area', true);
         $this->postJson('/api/attendance/location-eligibility', $this->position(0, 0.02))
-            ->assertOk()->assertJsonPath('within_area', false);
+            ->assertOk()->assertJsonPath('within_area', false)
+            ->assertJsonPath('message', 'Di luar area absensi.');
         $this->postJson('/api/attendance/location-eligibility', $this->position(0, 0, true))
             ->assertOk()->assertJsonPath('within_area', false);
         $lowAccuracy = $this->position(0, 0);

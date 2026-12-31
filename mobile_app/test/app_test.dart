@@ -189,6 +189,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Buka petunjuk arah di Google Maps'), findsOneWidget);
+    expect(find.textContaining('Radius lokasi'), findsNothing);
+    expect(find.textContaining('m dari lokasi absen'), findsNothing);
     expect(
       tester.getTopLeft(find.text('Lokasi kerja')).dy,
       inInclusiveRange(0, 844),

@@ -79,7 +79,7 @@ class AttendanceService
 
         try {
             $this->matchOfficeCollection(OfficeLocation::whereIn('id', $officeIds)->get(), $position);
-            return ['within_area' => true, 'message' => 'Lokasi memenuhi syarat absensi.'];
+            return ['within_area' => true, 'message' => 'Di dalam area absensi.'];
         } catch (ValidationException $exception) {
             return ['within_area' => false, 'message' => $exception->errors()['attendance'][0]];
         }
@@ -264,7 +264,7 @@ class AttendanceService
         if (! $hasAccurateOffice) {
             $this->reject('Akurasi GPS belum cukup. Coba lagi di area terbuka.');
         }
-        $this->reject('Lokasi berada di luar area absensi yang diizinkan.');
+        $this->reject('Di luar area absensi.');
     }
 
     private function inWindow(CarbonImmutable $now, string $workDate, $schedule, string $kind): bool
@@ -295,7 +295,7 @@ class AttendanceService
             (float) $office->latitude, (float) $office->longitude,
         );
         if ($distance > $office->radius_m) {
-            $this->reject('Lokasi berada di luar area absensi yang diizinkan.');
+            $this->reject('Di luar area absensi.');
         }
         return round($distance, 2);
     }
