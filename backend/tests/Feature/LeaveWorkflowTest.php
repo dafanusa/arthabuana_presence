@@ -73,6 +73,67 @@ class LeaveWorkflowTest extends TestCase
         $this->getJson('/api/history?month=2026-12')->assertJsonCount(0, 'days');
     }
 
+    public function test_admin_can_edit_and_cancel_approved_single_day_leave(): void
+    {
+        [$employee, $admin, $type] = $this->prepareData();
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 10:00:00', 'Asia/Jayapura'));
+        $token = $employee->user->createToken('Test Android', ['employee'])->plainTextToken;
+
+        $leaveId = $this->withToken($token)->postJson('/api/leaves', [
+            'leave_type_id' => $type->id,
+            'starts_on' => '2026-12-24', 'ends_on' => '2026-12-24',
+            'reason' => 'Keperluan keluarga mendesak.',
+        ])->assertCreated()->json('request.id');
+
+        Auth::forgetGuards();
+        $this->withHeader('Authorization', '')->actingAs($admin)
+            ->post("/leaves/{$leaveId}/review", ['decision' => 'approved'])->assertRedirect();
+        $this->put("/leaves/{$leaveId}", [
+            'leave_type_id' => $type->id,
+            'starts_on' => '2026-12-24', 'ends_on' => '2026-12-24',
+            'reason' => 'Keperluan keluarga yang diperbarui.',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('leave_requests', [
+            'id' => $leaveId, 'status' => 'approved',
+            'reason' => 'Keperluan keluarga yang diperbarui.',
+        ]);
+
+        $this->post("/leaves/{$leaveId}/cancel", [
+            'cancellation_reason' => 'Persetujuan sebelumnya keliru.',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('leave_requests', [
+            'id' => $leaveId, 'status' => 'cancelled',
+            'cancellation_reason' => 'Persetujuan sebelumnya keliru.',
+        ]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'leave.updated', 'subject_id' => $leaveId]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'leave.cancelled', 'subject_id' => $leaveId]);
+        $this->get('/leaves?status=cancelled')->assertOk()->assertSee('Persetujuan sebelumnya keliru.');
+
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson('/api/dashboard')->assertJsonPath('month.leave', 0)
+            ->assertJsonPath('month.absent', 1);
+        $this->getJson('/api/leaves')->assertJsonPath('requests.data.0.status', 'cancelled')
+            ->assertJsonPath('requests.data.0.cancellation_reason', 'Persetujuan sebelumnya keliru.');
+        $this->postJson('/api/leaves', [
+            'leave_type_id' => $type->id,
+            'starts_on' => '2026-12-24', 'ends_on' => '2026-12-24',
+            'reason' => 'Pengajuan ulang setelah pembatalan.',
+        ])->assertCreated();
+
+        $otherId = $this->postJson('/api/leaves', [
+            'leave_type_id' => $type->id,
+            'starts_on' => '2026-12-25', 'ends_on' => '2026-12-25',
+            'reason' => 'Pengajuan untuk hari berikutnya.',
+        ])->assertCreated()->json('request.id');
+        Auth::forgetGuards();
+        $this->withHeader('Authorization', '')->actingAs($admin)->from('/leaves')
+            ->put("/leaves/{$otherId}", [
+                'leave_type_id' => $type->id,
+                'starts_on' => '2026-12-24', 'ends_on' => '2026-12-24',
+                'reason' => 'Tanggal yang bertabrakan.',
+            ])->assertRedirect('/leaves')->assertSessionHasErrors('starts_on');
+    }
+
     private function prepareData(): array
     {
         $this->seed(RoleSeeder::class);

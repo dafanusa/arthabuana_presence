@@ -25,6 +25,7 @@ Route::middleware(['auth:sanctum', 'role:employee'])->group(function () {
     Route::post('/attendance-corrections', [\App\Http\Controllers\Api\AttendanceCorrectionController::class, 'store'])->middleware('throttle:5,1');
     Route::post('/attendance/check-in', [AttendanceController::class, 'checkIn'])->middleware('throttle:10,1');
     Route::post('/attendance/check-out', [AttendanceController::class, 'checkOut'])->middleware('throttle:10,1');
+    Route::post('/attendance/location-eligibility', [AttendanceController::class, 'locationEligibility'])->middleware('throttle:30,1');
     Route::get('/profile', [ProfileController::class, 'show']);
     Route::post('/profile', [ProfileController::class, 'update']);
     Route::post('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:5,10');

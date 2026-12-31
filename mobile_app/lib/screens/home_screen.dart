@@ -34,6 +34,8 @@ class HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic>? dashboard;
   Map<String, dynamic>? profile;
   Position? position;
+  Map<String, dynamic>? locationCheck;
+  int _locationSequence = 0;
   String? gpsError;
   String? error;
   bool busy = false;
@@ -67,6 +69,7 @@ class HomeScreenState extends State<HomeScreen> {
     setState(() {
       busy = true;
       error = null;
+      locationCheck = null;
     });
     try {
       final values = await Future.wait([
@@ -88,19 +91,27 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> updateLocation() async {
+    final sequence = ++_locationSequence;
+    if (mounted) setState(() => locationCheck = null);
     try {
       final next = await AbpLocation.current();
-      if (mounted) {
+      final result = await widget.api.post(
+        '/attendance/location-eligibility',
+        AbpLocation.payload(next),
+      );
+      if (mounted && sequence == _locationSequence) {
         setState(() {
           position = next;
+          locationCheck = result;
           gpsError = null;
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && sequence == _locationSequence) {
         setState(() {
           position = null;
-          gpsError = e.toString().replaceFirst('Exception: ', '');
+          locationCheck = null;
+          gpsError = AbpApi.errorMessage(e).replaceFirst('Exception: ', '');
         });
       }
     }
@@ -115,7 +126,13 @@ class HomeScreenState extends State<HomeScreen> {
     try {
       final biometricVerified = await widget.api.verifyBiometricForAttendance();
       if (!biometricVerified) {
-        if (mounted) showAbpFeedback(context, 'Verifikasi sidik jari dibatalkan.', success: false);
+        if (mounted) {
+          showAbpFeedback(
+            context,
+            'Verifikasi sidik jari dibatalkan.',
+            success: false,
+          );
+        }
         return;
       }
       final result = await widget.api.post(
@@ -154,32 +171,8 @@ class HomeScreenState extends State<HomeScreen> {
     final attendance = asMap(today['attendance']);
     final month = asMap(dashboard?['month']);
     final recent = asList(dashboard?['recent']);
-    final radius = (office['radius_m'] as num?)?.toDouble();
-    final maxAccuracy = (office['max_accuracy_m'] as num?)?.toDouble();
-    final hasCoordinates =
-        office['latitude'] is num && office['longitude'] is num;
-    final distance = position != null && hasCoordinates
-        ? AbpLocation.distanceMeters(position!, office)
-        : null;
-    final inRadius =
-        distance != null &&
-        radius != null &&
-        maxAccuracy != null &&
-        distance <= radius &&
-        position!.accuracy <= maxAccuracy;
-    final mapRadius = (mapOffice['radius_m'] as num?)?.toDouble();
-    final mapMaxAccuracy = (mapOffice['max_accuracy_m'] as num?)?.toDouble();
-    final mapHasCoordinates =
-        mapOffice['latitude'] is num && mapOffice['longitude'] is num;
-    final mapDistance = position != null && mapHasCoordinates
-        ? AbpLocation.distanceMeters(position!, mapOffice)
-        : null;
-    final mapInRadius =
-        mapDistance != null &&
-        mapRadius != null &&
-        mapMaxAccuracy != null &&
-        mapDistance <= mapRadius &&
-        position!.accuracy <= mapMaxAccuracy;
+    final inRadius = locationCheck?['within_area'] == true;
+    final locationMessage = locationCheck?['message']?.toString();
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -249,9 +242,8 @@ class HomeScreenState extends State<HomeScreen> {
                                 schedule,
                                 office,
                                 attendance,
-                                distance,
                                 inRadius,
-                                radius,
+                                locationMessage,
                               ),
                             ),
                             const SizedBox(height: 28),
@@ -369,9 +361,8 @@ class HomeScreenState extends State<HomeScreen> {
                                   OfficeLocationCard(
                                     office: mapOffice,
                                     position: position,
-                                    distance: mapDistance,
-                                    radius: mapRadius,
-                                    inRadius: mapInRadius,
+                                    inRadius: inRadius,
+                                    locationMessage: locationMessage,
                                     gpsError: gpsError,
                                     onRefreshLocation: updateLocation,
                                   ),
@@ -772,9 +763,8 @@ class HomeScreenState extends State<HomeScreen> {
     Map<String, dynamic> schedule,
     Map<String, dynamic> office,
     Map<String, dynamic> attendance,
-    double? distance,
     bool inRadius,
-    double? radius,
+    String? locationMessage,
   ) => Container(
     decoration: _cardDecoration(),
     padding: const EdgeInsets.all(18),
@@ -851,10 +841,10 @@ class HomeScreenState extends State<HomeScreen> {
               Expanded(
                 child: Text(
                   gpsError ??
-                      (distance == null
+                      locationMessage ??
+                      (position == null
                           ? 'Lokasi belum tersedia'
-                          : '${distance.round()} m dari lokasi absen · radius ${radius?.round() ?? 0} m'
-                                '${inRadius ? ' · Dalam radius' : ' · Di luar radius / akurasi rendah'}'),
+                          : 'Memeriksa area absensi...'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,

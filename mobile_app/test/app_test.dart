@@ -237,8 +237,6 @@ class _LoggedInApi extends AbpApi {
               'name': 'Kantor Pusat',
               'latitude': -7.981234,
               'longitude': 112.621234,
-              'radius_m': 150,
-              'max_accuracy_m': 100,
             }
           : null,
       'month': {},

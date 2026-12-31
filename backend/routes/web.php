@@ -45,6 +45,8 @@ Route::middleware(['auth', 'role:admin,super_admin'])->group(function () {
     Route::get('/employees/{employee}', [EmployeeController::class, 'show'])->name('employees.show');
     Route::get('/leaves', [LeaveReviewController::class, 'index'])->name('leaves.index');
     Route::post('/leaves/{leaveRequest}/review', [LeaveReviewController::class, 'review'])->name('leaves.review');
+    Route::put('/leaves/{leaveRequest}', [LeaveReviewController::class, 'update'])->name('leaves.update');
+    Route::post('/leaves/{leaveRequest}/cancel', [LeaveReviewController::class, 'cancel'])->name('leaves.cancel');
     Route::get('/leaves/{leaveRequest}/attachment', [LeaveReviewController::class, 'attachment'])->name('leaves.attachment');
     Route::post('/logout', [WebLoginController::class, 'logout'])->name('logout');
 });

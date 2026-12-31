@@ -167,8 +167,9 @@ class LeaveScreenState extends State<LeaveScreen> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: statusColor(item['status']?.toString() ?? '')
-                              .withValues(alpha: .1),
+                          color: statusColor(
+                            item['status']?.toString() ?? '',
+                          ).withValues(alpha: .1),
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Text(
@@ -186,8 +187,10 @@ class LeaveScreenState extends State<LeaveScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${abpDate(item['starts_on']?.toString())} – '
-                    '${abpDate(item['ends_on']?.toString())}',
+                    item['starts_on'] == item['ends_on']
+                        ? abpDate(item['starts_on']?.toString())
+                        : '${abpDate(item['starts_on']?.toString())} – '
+                              '${abpDate(item['ends_on']?.toString())}',
                     style: const TextStyle(color: AbpTheme.secondary),
                   ),
                   const SizedBox(height: 4),
@@ -197,6 +200,13 @@ class LeaveScreenState extends State<LeaveScreen> {
                     Text(
                       'Alasan penolakan: ${item['rejection_reason']}',
                       style: const TextStyle(color: Color(0xFFC53030)),
+                    ),
+                  ],
+                  if (item['cancellation_reason'] != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Alasan pembatalan: ${item['cancellation_reason']}',
+                      style: const TextStyle(color: AbpTheme.secondary),
                     ),
                   ],
                 ],
@@ -222,6 +232,7 @@ class _LeaveFormState extends State<_LeaveForm> {
   final reason = TextEditingController();
   int? typeId;
   DateTimeRange? range;
+  bool oneDay = true;
   PlatformFile? attachment;
   bool busy = false;
   String? error;
@@ -234,13 +245,27 @@ class _LeaveFormState extends State<_LeaveForm> {
 
   Future<void> chooseDate() async {
     final now = DateTime.now();
-    final value = await showDateRangePicker(
-      context: context,
-      firstDate: now.subtract(const Duration(days: 365)),
-      lastDate: now.add(const Duration(days: 730)),
-      initialDateRange: range,
-    );
-    if (value != null) setState(() => range = value);
+    final firstDate = now.subtract(const Duration(days: 365));
+    final lastDate = now.add(const Duration(days: 730));
+    if (oneDay) {
+      final value = await showDatePicker(
+        context: context,
+        firstDate: firstDate,
+        lastDate: lastDate,
+        initialDate: range?.start ?? now,
+      );
+      if (value != null) {
+        setState(() => range = DateTimeRange(start: value, end: value));
+      }
+    } else {
+      final value = await showDateRangePicker(
+        context: context,
+        firstDate: firstDate,
+        lastDate: lastDate,
+        initialDateRange: range,
+      );
+      if (value != null) setState(() => range = value);
+    }
   }
 
   Future<void> chooseFile() async {
@@ -254,7 +279,7 @@ class _LeaveFormState extends State<_LeaveForm> {
   Future<void> submit() async {
     if (!formKey.currentState!.validate()) return;
     if (range == null) {
-      setState(() => error = 'Pilih periode izin.');
+      setState(() => error = 'Pilih tanggal izin.');
       return;
     }
     final type = widget.types.firstWhere((item) => item['id'] == typeId);
@@ -332,12 +357,42 @@ class _LeaveFormState extends State<_LeaveForm> {
                       value == null ? 'Pilih jenis izin.' : null,
                 ),
                 const SizedBox(height: 16),
+                const Text('Durasi izin'),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('1 hari'),
+                      selected: oneDay,
+                      onSelected: (_) => setState(() {
+                        oneDay = true;
+                        if (range != null) {
+                          range = DateTimeRange(
+                            start: range!.start,
+                            end: range!.start,
+                          );
+                        }
+                      }),
+                    ),
+                    ChoiceChip(
+                      label: const Text('Beberapa hari'),
+                      selected: !oneDay,
+                      onSelected: (_) => setState(() => oneDay = false),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: chooseDate,
                   icon: const Icon(Icons.date_range_outlined),
                   label: Text(
                     range == null
-                        ? 'Pilih tanggal mulai dan selesai'
+                        ? oneDay
+                              ? 'Pilih tanggal izin'
+                              : 'Pilih tanggal mulai dan selesai'
+                        : oneDay
+                        ? abpDate(range!.start.toIso8601String())
                         : '${abpDate(range!.start.toIso8601String())} – '
                               '${abpDate(range!.end.toIso8601String())}',
                   ),

@@ -13,18 +13,16 @@ class OfficeLocationCard extends StatefulWidget {
     super.key,
     required this.office,
     required this.position,
-    required this.distance,
-    required this.radius,
     required this.inRadius,
+    required this.locationMessage,
     required this.gpsError,
     required this.onRefreshLocation,
   });
 
   final Map<String, dynamic> office;
   final Position? position;
-  final double? distance;
-  final double? radius;
   final bool inRadius;
+  final String? locationMessage;
   final String? gpsError;
   final VoidCallback onRefreshLocation;
 
@@ -80,14 +78,13 @@ class _OfficeLocationCardState extends State<OfficeLocationCard> {
   Widget build(BuildContext context) {
     final destination = _officePoint(widget.office);
     final officeName = widget.office['name']?.toString() ?? 'Lokasi kerja';
-    final radius = widget.radius;
     final position = widget.position;
     final status =
         widget.gpsError ??
-        (widget.distance == null
-            ? 'Perbarui GPS untuk melihat jarak Anda ke lokasi absen.'
-            : '${widget.distance!.round()} m dari lokasi absen · '
-                  '${widget.inRadius ? 'dalam radius' : 'di luar radius atau akurasi rendah'}');
+        widget.locationMessage ??
+        (position == null
+            ? 'Perbarui GPS untuk memeriksa area absensi.'
+            : 'Memeriksa area absensi...');
 
     return Container(
       padding: const EdgeInsets.all(17),
@@ -137,7 +134,7 @@ class _OfficeLocationCardState extends State<OfficeLocationCard> {
                     Text(
                       destination == null
                           ? 'Titik lokasi absen belum tersedia'
-                          : 'Radius lokasi ${radius?.round() ?? 0} m',
+                          : 'Titik lokasi kerja',
                       style: const TextStyle(
                         fontSize: 12,
                         color: AbpTheme.secondary,
@@ -190,19 +187,6 @@ class _OfficeLocationCardState extends State<OfficeLocationCard> {
                                     ),
                                   ),
                               },
-                              circles: {
-                                if (radius != null && radius > 0)
-                                  Circle(
-                                    circleId: const CircleId('office-radius'),
-                                    center: destination,
-                                    radius: radius,
-                                    fillColor: AbpTheme.green.withValues(
-                                      alpha: .12,
-                                    ),
-                                    strokeColor: AbpTheme.green,
-                                    strokeWidth: 2,
-                                  ),
-                              },
                               mapToolbarEnabled: false,
                               myLocationButtonEnabled: false,
                               zoomControlsEnabled: false,
@@ -210,7 +194,7 @@ class _OfficeLocationCardState extends State<OfficeLocationCard> {
                               rotateGesturesEnabled: false,
                               tiltGesturesEnabled: false,
                             )
-                          : _openStreetMap(destination, radius, position),
+                          : _openStreetMap(destination, position),
                     ),
             ),
           ),
@@ -273,11 +257,7 @@ class _OfficeLocationCardState extends State<OfficeLocationCard> {
     return LatLng(lat, lon);
   }
 
-  Widget _openStreetMap(
-    LatLng destination,
-    double? radius,
-    Position? position,
-  ) {
+  Widget _openStreetMap(LatLng destination, Position? position) {
     final officePoint = ll.LatLng(destination.latitude, destination.longitude);
     return Stack(
       children: [
@@ -299,19 +279,6 @@ class _OfficeLocationCardState extends State<OfficeLocationCard> {
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.arthabuanaprimacoal.abp_mobile',
             ),
-            if (radius != null && radius > 0)
-              fm.CircleLayer(
-                circles: [
-                  fm.CircleMarker(
-                    point: officePoint,
-                    radius: radius,
-                    useRadiusInMeter: true,
-                    color: AbpTheme.green.withValues(alpha: .15),
-                    borderColor: AbpTheme.green,
-                    borderStrokeWidth: 2,
-                  ),
-                ],
-              ),
             fm.MarkerLayer(
               markers: [
                 fm.Marker(

@@ -77,6 +77,7 @@ class LeaveController extends Controller
             'starts_on' => $leave->starts_on->toDateString(), 'ends_on' => $leave->ends_on->toDateString(),
             'reason' => $leave->reason, 'status' => $leave->status,
             'rejection_reason' => $leave->rejection_reason,
+            'cancellation_reason' => $leave->cancellation_reason,
             'has_attachment' => (bool) $leave->attachment_path];
     }
 }

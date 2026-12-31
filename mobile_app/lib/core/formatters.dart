@@ -25,6 +25,7 @@ String statusLabel(String status) => switch (status) {
   'pending' => 'Menunggu',
   'approved' => 'Disetujui',
   'rejected' => 'Ditolak',
+  'cancelled' => 'Dibatalkan',
   _ => status,
 };
 

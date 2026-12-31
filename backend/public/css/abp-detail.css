@@ -462,3 +462,5 @@ body {
     .dashboard-shortcuts a { transition: none; }
     .progress-fill { animation: none; }
 }
+/* Izin yang dibatalkan tetap terlihat pada riwayat tanpa menandakan persetujuan. */
+.status-cancelled { color: #687989; background: #eef2f5; }

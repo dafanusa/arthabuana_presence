@@ -42,12 +42,9 @@ class AttendanceController extends Controller
                 'name' => $offices->count() === 1 ? $offices->first()->name : 'Beberapa lokasi absensi',
                 'latitude' => (float) $offices->first()->latitude,
                 'longitude' => (float) $offices->first()->longitude,
-                'radius_m' => $offices->first()->radius_m,
-                'max_accuracy_m' => $offices->first()->max_accuracy_m,
                 'offices' => $offices->map(fn ($item) => [
                     'id' => $item->id, 'name' => $item->name,
                     'latitude' => (float) $item->latitude, 'longitude' => (float) $item->longitude,
-                    'radius_m' => $item->radius_m, 'max_accuracy_m' => $item->max_accuracy_m,
                 ])->values()->all(),
             ] : null;
         }
@@ -70,6 +67,11 @@ class AttendanceController extends Controller
     {
         $record = $service->checkIn($request->user()->employee, $this->position($request));
         return response()->json(['message' => 'Absensi masuk berhasil.', 'attendance' => $this->record($record)], 201);
+    }
+
+    public function locationEligibility(Request $request, AttendanceService $service): JsonResponse
+    {
+        return response()->json($service->locationEligibility($request->user()->employee, $this->position($request)));
     }
 
     public function checkOut(Request $request, AttendanceService $service): JsonResponse
@@ -114,8 +116,6 @@ class AttendanceController extends Controller
             'check_out_at' => $record->check_out_at?->toIso8601String(),
             'is_late' => $record->is_late,
             'late_minutes' => $record->late_minutes,
-            'check_in_distance_m' => (float) $record->check_in_distance_m,
-            'check_out_distance_m' => $record->check_out_distance_m !== null ? (float) $record->check_out_distance_m : null,
         ];
     }
 }

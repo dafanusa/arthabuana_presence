@@ -43,6 +43,39 @@ class AttendanceTest extends TestCase
         $this->postJson('/api/attendance/check-out', $this->position(0, 0))->assertUnprocessable();
     }
 
+    public function test_employee_only_receives_location_eligibility_without_radius(): void
+    {
+        $assignment = $this->prepareShift(false);
+        $secondOffice = OfficeLocation::create([
+            'code' => 'BRANCH-2', 'name' => 'Branch Two', 'latitude' => 0.01,
+            'longitude' => 0.01, 'radius_m' => 100, 'max_accuracy_m' => 50, 'is_active' => true,
+        ]);
+        $assignment->workSchedule->officeLocations()->attach([
+            $assignment->office_location_id, $secondOffice->id,
+        ]);
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-24 08:05:00', 'Asia/Jayapura'));
+
+        $dashboard = $this->getJson('/api/dashboard')->assertOk();
+        $this->assertStringNotContainsString('radius_m', json_encode($dashboard->json()));
+        $this->assertStringNotContainsString('max_accuracy_m', json_encode($dashboard->json()));
+        $this->postJson('/api/attendance/location-eligibility', $this->position(0, 0))
+            ->assertOk()->assertJsonPath('within_area', true);
+        $this->postJson('/api/attendance/location-eligibility', $this->position(0.01, 0.01))
+            ->assertOk()->assertJsonPath('within_area', true);
+        $this->postJson('/api/attendance/location-eligibility', $this->position(0, 0.02))
+            ->assertOk()->assertJsonPath('within_area', false);
+        $this->postJson('/api/attendance/location-eligibility', $this->position(0, 0, true))
+            ->assertOk()->assertJsonPath('within_area', false);
+        $lowAccuracy = $this->position(0, 0);
+        $lowAccuracy['accuracy_m'] = 500;
+        $this->postJson('/api/attendance/location-eligibility', $lowAccuracy)
+            ->assertOk()->assertJsonPath('within_area', false);
+
+        $this->postJson('/api/attendance/check-in', $this->position(0, 0.02))->assertUnprocessable();
+        $checkIn = $this->postJson('/api/attendance/check-in', $this->position(0, 0))->assertCreated();
+        $this->assertArrayNotHasKey('check_in_distance_m', $checkIn->json('attendance'));
+    }
+
     public function test_night_shift_checkout_uses_previous_work_date(): void
     {
         $this->prepareShift(true);
@@ -67,11 +100,12 @@ class AttendanceTest extends TestCase
         EmployeeSchedule::query()->update(['office_location_id' => $branch->id]);
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-25 12:00:00', 'Asia/Jayapura'));
 
-        $this->getJson('/api/dashboard')->assertOk()
+        $dashboard = $this->getJson('/api/dashboard')->assertOk()
             ->assertJsonPath('today.office', null)
             ->assertJsonPath('office_location.name', 'Branch Office')
             ->assertJsonPath('office_location.latitude', -7.981234)
             ->assertJsonPath('office_location.longitude', 112.621234);
+        $this->assertStringNotContainsString('radius_m', json_encode($dashboard->json()));
     }
 
     public function test_one_schedule_accepts_check_in_and_check_out_from_multiple_offices(): void

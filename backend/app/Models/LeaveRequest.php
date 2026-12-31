@@ -9,7 +9,7 @@ class LeaveRequest extends Model
 {
     protected $fillable = [
         'employee_id', 'leave_type_id', 'starts_on', 'ends_on', 'reason', 'attachment_path',
-        'status', 'reviewed_by', 'reviewed_at', 'rejection_reason',
+        'status', 'reviewed_by', 'reviewed_at', 'rejection_reason', 'cancellation_reason',
         'employee_name_snapshot', 'employee_code_snapshot', 'department_snapshot',
     ];
 

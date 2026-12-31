@@ -9,6 +9,7 @@ use App\Models\EmployeeSchedule;
 use App\Models\Holiday;
 use App\Models\LeaveRequest;
 use App\Models\Notification;
+use App\Models\OfficeLocation;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -67,6 +68,21 @@ class AttendanceService
         return ['server_time' => $now->toIso8601String(), 'work_date' => $now->toDateString(),
             'schedule' => null, 'office' => null, 'attendance' => null,
             'can_check_in' => false, 'can_check_out' => false];
+    }
+
+    public function locationEligibility(Employee $employee, array $position): array
+    {
+        $officeIds = collect($this->preview($employee)['offices'] ?? [])->pluck('id')->filter();
+        if ($officeIds->isEmpty()) {
+            return ['within_area' => false, 'message' => 'Area absensi belum tersedia untuk jadwal saat ini.'];
+        }
+
+        try {
+            $this->matchOfficeCollection(OfficeLocation::whereIn('id', $officeIds)->get(), $position);
+            return ['within_area' => true, 'message' => 'Lokasi memenuhi syarat absensi.'];
+        } catch (ValidationException $exception) {
+            return ['within_area' => false, 'message' => $exception->errors()['attendance'][0]];
+        }
     }
 
     public function checkIn(Employee $employee, array $position): AttendanceRecord
@@ -221,12 +237,17 @@ class AttendanceService
 
     private function matchingOffice(EmployeeSchedule $assignment, array $position, string $workDate): array
     {
+        return $this->matchOfficeCollection($this->officesFor($assignment, $workDate), $position);
+    }
+
+    private function matchOfficeCollection($offices, array $position): array
+    {
         if ($position['is_mocked']) {
             $this->reject('Lokasi simulasi terdeteksi. Gunakan GPS perangkat yang sebenarnya.');
         }
 
         $hasAccurateOffice = false;
-        foreach ($this->officesFor($assignment, $workDate) as $office) {
+        foreach ($offices as $office) {
             if ($position['accuracy_m'] > $office->max_accuracy_m) {
                 continue;
             }
@@ -243,7 +264,7 @@ class AttendanceService
         if (! $hasAccurateOffice) {
             $this->reject('Akurasi GPS belum cukup. Coba lagi di area terbuka.');
         }
-        $this->reject('Lokasi berada di luar radius semua kantor yang diizinkan untuk jadwal ini.');
+        $this->reject('Lokasi berada di luar area absensi yang diizinkan.');
     }
 
     private function inWindow(CarbonImmutable $now, string $workDate, $schedule, string $kind): bool
@@ -274,7 +295,7 @@ class AttendanceService
             (float) $office->latitude, (float) $office->longitude,
         );
         if ($distance > $office->radius_m) {
-            $this->reject('Lokasi berada di luar radius kantor.');
+            $this->reject('Lokasi berada di luar area absensi yang diizinkan.');
         }
         return round($distance, 2);
     }
@@ -284,7 +305,6 @@ class AttendanceService
         $officePayload = collect($offices)->map(fn ($office) => [
             'id' => $office->id, 'name' => $office->name,
             'latitude' => (float) $office->latitude, 'longitude' => (float) $office->longitude,
-            'radius_m' => $office->radius_m, 'max_accuracy_m' => $office->max_accuracy_m,
         ])->values()->all();
 
         return [
